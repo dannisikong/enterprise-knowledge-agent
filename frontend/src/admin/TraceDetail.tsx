@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, ArrowLeft, CheckCircle2, Clock3, FileText, RefreshCw, ShieldAlert, ThumbsDown, ThumbsUp } from "lucide-react";
 import { getAdminTrace } from "./adminApi";
 import type { AdminTraceDetail, TraceChunk, TraceModelEvent } from "./adminApi";
@@ -10,7 +10,7 @@ const duration = (value: number | null | undefined) => value == null ? "—" : v
 const dateTime = (value: string) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleString("zh-CN"); };
 const display = (value: unknown) => value === null || value === undefined || value === "" ? "—" : String(value);
 
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return <section className="admin-detail-panel"><div className="admin-detail-section-heading"><div><h3>{title}</h3>{description && <p>{description}</p>}</div></div>{children}</section>;
 }
 
