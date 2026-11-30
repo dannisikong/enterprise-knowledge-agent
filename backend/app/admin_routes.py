@@ -3,12 +3,14 @@ from __future__ import annotations
 import ipaddress
 import os
 from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Cookie, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from app.services.admin_auth_service import (
-    authenticate_admin, validate_admin_session, revoke_admin_session, record_admin_access,
+    authenticate_admin, validate_admin_session, revoke_admin_session,
+    record_admin_access, rotate_admin_csrf_token,
 )
 from app.services.admin_observability_service import (
     admin_dashboard, admin_list_traces, admin_get_trace, admin_audit_logs,
@@ -28,6 +30,20 @@ def _client_ip(request: Request) -> str:
         return ipaddress.ip_address(request.client.host).compressed
     except ValueError:
         return "unknown"
+
+
+def _allowed_origins() -> set[str]:
+    return {
+        origin.strip().rstrip("/")
+        for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+        if origin.strip()
+    }
+
+
+def _require_same_origin(request: Request) -> None:
+    origin = request.headers.get("origin", "").rstrip("/")
+    if not origin or origin not in _allowed_origins():
+        raise HTTPException(status_code=403, detail="A trusted request origin is required.")
 
 
 def _require_admin(request: Request, token: str | None, csrf: str | None) -> None:
@@ -51,6 +67,17 @@ async def admin_login(payload: AdminLoginRequest, request: Request, response: Re
         max_age=8 * 60 * 60,
     )
     return {"authenticated": True, "csrf_token": result["csrf_token"], "expires_at": result["expires_at"]}
+
+
+@router.post("/auth/csrf")
+async def admin_csrf(request: Request, admin_session: str | None = Cookie(default=None)) -> dict:
+    # This endpoint intentionally rotates the token after a strict Origin check.
+    # The HttpOnly session cookie is never exposed to JavaScript.
+    _require_same_origin(request)
+    csrf = rotate_admin_csrf_token(admin_session)
+    if csrf is None:
+        raise HTTPException(status_code=401, detail="Admin authentication required.")
+    return {"csrf_token": csrf}
 
 
 @router.get("/auth/me")
