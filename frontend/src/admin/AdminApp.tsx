@@ -50,7 +50,8 @@ export default function AdminApp() {
   const [checking, setChecking] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
   const [error, setError] = useState("");
-  const [loggingOut, setLoggingOut] = useState(false);\n  const [activePage, setActivePage] = useState<"dashboard" | "traces">("dashboard");
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [activePage, setActivePage] = useState<"dashboard" | "traces">("dashboard");
 
   useEffect(() => {
     let active = true;
@@ -89,7 +90,8 @@ export default function AdminApp() {
       <aside className="admin-sidebar">
         <a className="admin-brand" href="/"><span><BookOpen size={20} /></span><div><strong>Knowledge Agent</strong><small>ADMIN CONSOLE</small></div></a>
         <div className="admin-nav-label">管理中心</div>
-        <button className={`admin-nav-item ${activePage === "dashboard" ? "active" : ""}`} onClick={() => setActivePage("dashboard")}><Activity size={17} />运行监控</button>\n        <button className={`admin-nav-item ${activePage === "traces" ? "active" : ""}`} onClick={() => setActivePage("traces")}><ListFilter size={17} />Trace 记录</button>
+        <button className={`admin-nav-item ${activePage === "dashboard" ? "active" : ""}`} onClick={() => setActivePage("dashboard")}><Activity size={17} />运行监控</button>
+        <button className={`admin-nav-item ${activePage === "traces" ? "active" : ""}`} onClick={() => setActivePage("traces")}><ListFilter size={17} />Trace 记录</button>
         <div className="admin-sidebar-bottom">
           <div className="admin-secure-label"><ShieldCheck size={15} />安全管理员会话</div>
           <button className="admin-logout-button" onClick={handleLogout} disabled={loggingOut}>
