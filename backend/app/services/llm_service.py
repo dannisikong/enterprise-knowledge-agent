@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from collections.abc import AsyncIterator
 
 import httpx
+
+from app.services.model_resilience_service import classify_provider_error, fallback_model_config
 
 
 import ipaddress
@@ -175,17 +178,97 @@ async def summarize_conversation(
     return summary[:3000]
 
 
-async def generate_answer(messages: list[dict], config=None) -> str:
-    api_key, base_url, model = _settings(config)
+class ModelProviderError(RuntimeError):
+    def __init__(
+        self, category: str, public_message: str, status_code: int | None = None,
+        *, fallback_allowed: bool = False, retry_after: float | None = None,
+    ):
+        super().__init__(public_message)
+        self.category = category
+        self.status_code = status_code
+        self.public_message = public_message
+        self.fallback_allowed = fallback_allowed
+        self.retry_after = retry_after
+
+
+def _provider_error(response: httpx.Response) -> ModelProviderError:
+    # Provider payloads can contain account details; never expose or log their raw body.
+    failure = classify_provider_error(
+        response.status_code,
+        response.text[:4000],
+        response.headers.get("Retry-After"),
+    )
+    return ModelProviderError(failure.category, failure.public_message, failure.status_code, fallback_allowed=failure.fallback_allowed, retry_after=failure.retry_after)
+
+
+def _fallback_settings(primary: tuple[str, str, str]) -> tuple[str, str, str] | None:
+    fallback = fallback_model_config()
+    if fallback is None:
+        return None
+    validated = validate_model_config({
+        "api_key": fallback[0], "base_url": fallback[1], "model": fallback[2],
+    })
+    if validated == primary:
+        return None
+    return validated
+
+
+async def _post_with_resilience(client: httpx.AsyncClient, messages: list[dict], settings: tuple[str, str, str]) -> tuple[dict, tuple[str, str, str]]:
+    api_key, base_url, model = settings
+    last_error: Exception | None = None
+    for attempt in range(3):
+        try:
+            response = await client.post(
+                f"{base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}"},
+                json={"model": model, "messages": messages, "temperature": 0.2, "stream": False},
+            )
+            if response.is_error:
+                failure = classify_provider_error(response.status_code, response.text[:4000], response.headers.get("Retry-After"))
+                error = ModelProviderError(failure.category, failure.public_message, failure.status_code, fallback_allowed=failure.fallback_allowed, retry_after=failure.retry_after)
+                if not failure.retryable or attempt == 2:
+                    raise error
+                delay = failure.retry_after if failure.retry_after is not None else min(0.5 * (2 ** attempt), 2.0)
+                await asyncio.sleep(delay)
+                continue
+            payload = response.json()
+            content = payload.get("choices", [{}])[0].get("message", {}).get("content")
+            if not isinstance(content, str) or not content.strip():
+                raise ModelProviderError("empty_response", "模型返回了空内容，请稍后重试。")
+            return payload, settings
+        except httpx.TransportError as error:
+            last_error = error
+            if attempt == 2:
+                break
+            await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
+    raise ModelProviderError("network_error", "模型服务连接失败或响应超时，请稍后重试。", fallback_allowed=True) from last_error
+
+
+async def generate_answer(messages: list[dict], config=None, *, allow_fallback: bool = True) -> str:
+    primary = _settings(config)
     timeout = httpx.Timeout(90.0, connect=10.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as client:
-        response = await client.post(
-            f"{base_url}/chat/completions",
-            headers={"Authorization": f"Bearer {api_key}"},
-            json={"model": model, "messages": messages, "temperature": 0.2, "stream": False},
-        )
-        response.raise_for_status()
-        payload = response.json()
+        try:
+            payload, _ = await _post_with_resilience(client, messages, primary)
+        except ModelProviderError as primary_error:
+            if not allow_fallback:
+                raise
+            if not primary_error.fallback_allowed:
+                raise
+            try:
+                fallback = _fallback_settings(primary)
+            except (RuntimeError, ValueError):
+                raise primary_error
+            if fallback is None:
+                raise
+            try:
+                payload, _ = await _post_with_resilience(client, messages, fallback)
+            except ModelProviderError as fallback_error:
+                raise ModelProviderError(
+                    "primary_and_fallback_failed",
+                    "主模型暂不可用，备用模型也未能完成请求，请稍后重试或联系管理员。",
+                    fallback_error.status_code,
+                ) from fallback_error
     return payload["choices"][0]["message"]["content"]
 
 
@@ -211,27 +294,75 @@ async def _iter_sse_data(lines: AsyncIterator[str]) -> AsyncIterator[str]:
         yield "\n".join(data_lines)
 
 
+async def _stream_attempt(client: httpx.AsyncClient, messages: list[dict], settings: tuple[str, str, str]) -> AsyncIterator[str]:
+    api_key, base_url, model = settings
+    async with client.stream(
+        "POST",
+        f"{base_url}/chat/completions",
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={"model": model, "messages": messages, "temperature": 0.2, "stream": True},
+    ) as response:
+        if response.is_error:
+            raise _provider_error(response)
+        async for data in _iter_sse_data(response.aiter_lines()):
+            if data == "[DONE]":
+                break
+            if not data:
+                continue
+            payload = json.loads(data)
+            choices = payload.get("choices") or []
+            if not choices:
+                continue
+            delta = choices[0].get("delta") or {}
+            content = delta.get("content")
+            if isinstance(content, str) and content:
+                yield content
+
+
 async def stream_answer(messages: list[dict], config=None) -> AsyncIterator[str]:
-    api_key, base_url, model = _settings(config)
+    primary = _settings(config)
     timeout = httpx.Timeout(90.0, connect=10.0, read=90.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as client:
-        async with client.stream(
-            "POST",
-            f"{base_url}/chat/completions",
-            headers={"Authorization": f"Bearer {api_key}"},
-            json={"model": model, "messages": messages, "temperature": 0.2, "stream": True},
-        ) as response:
-            response.raise_for_status()
-            async for data in _iter_sse_data(response.aiter_lines()):
-                if data == "[DONE]":
-                    break
-                if not data:
-                    continue
-                payload = json.loads(data)
-                choices = payload.get("choices") or []
-                if not choices:
-                    continue
-                delta = choices[0].get("delta") or {}
-                content = delta.get("content")
-                if isinstance(content, str) and content:
-                    yield content
+        settings_to_try = [primary]
+        try:
+            fallback = _fallback_settings(primary)
+        except (RuntimeError, ValueError):
+            fallback = None
+        if fallback is not None:
+            settings_to_try.append(fallback)
+
+        for settings_index, settings in enumerate(settings_to_try):
+            for attempt in range(3):
+                emitted = False
+                try:
+                    async for token in _stream_attempt(client, messages, settings):
+                        emitted = True
+                        yield token
+                    return
+                except httpx.TransportError as error:
+                    if emitted:
+                        raise ModelProviderError("stream_interrupted", "模型流式生成中断，已输出内容不完整，请重新生成。") from error
+                    if attempt < 2:
+                        await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
+                        continue
+                    if settings_index + 1 < len(settings_to_try):
+                        break
+                    raise ModelProviderError("network_error", "模型服务连接失败或响应超时，请稍后重试。", fallback_allowed=True) from error
+                except ModelProviderError as error:
+                    if emitted:
+                        raise ModelProviderError("stream_interrupted", "模型流式生成中断，已输出内容不完整，请重新生成。", error.status_code) from error
+                    if not error.fallback_allowed:
+                        raise
+                    if error.category == "rate_limited" and attempt < 2:
+                        await asyncio.sleep(error.retry_after if error.retry_after is not None else min(0.5 * (2 ** attempt), 2.0))
+                        continue
+                    if error.category == "provider_unavailable" and attempt < 2:
+                        await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
+                        continue
+                    if settings_index + 1 < len(settings_to_try):
+                        break
+                    raise
+                except (httpx.HTTPError, ValueError, KeyError, IndexError) as error:
+                    if emitted:
+                        raise ModelProviderError("stream_interrupted", "模型流式生成中断，已输出内容不完整，请重新生成。") from error
+                    raise ModelProviderError("provider_error", "模型响应异常，请稍后重试或联系管理员。") from error

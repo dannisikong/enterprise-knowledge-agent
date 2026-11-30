@@ -32,6 +32,7 @@ from app.services.llm_service import (
     stream_answer,
     summarize_conversation,
     validate_model_config,
+    ModelProviderError,
 )
 from app.schemas.session import SessionResponse
 from app.services.session_service import create_session, get_session, initialize_sessions, cleanup_expired_sessions, delete_sessions
@@ -158,6 +159,7 @@ async def test_model(config: ModelConfig, session: dict = Depends(require_sessio
         await generate_answer(
             [{"role": "user", "content": "Reply with the single word OK."}],
             config,
+            allow_fallback=False,
         )
         return {"ok": True, "message": "Model connection successful."}
     except ValueError as error:
@@ -490,7 +492,7 @@ async def conversation_chat_stream(
             error = caught
             trace_status = "error"
             logger.exception("Conversation streaming response failed")
-            yield event("error", {"message": "LLM 流式生成失败，请检查模型服务配置后重试。", "trace_id": trace_id})
+            yield event("error", {"message": getattr(caught, "public_message", "模型流式生成失败，请稍后重试。"), "category": getattr(caught, "category", type(caught).__name__), "partial": bool(answer_parts), "trace_id": trace_id})
         finally:
             model_duration = (time.perf_counter() - model_started) * 1000 if model_started is not None else None
             record_trace(
@@ -506,7 +508,7 @@ async def conversation_chat_stream(
                 retrieval_duration_ms=trace_context.get("retrieval_duration_ms"),
                 model_duration_ms=model_duration, first_token_ms=first_token_ms,
                 input_chars=len(request.query), output_chars=sum(len(part) for part in answer_parts),
-                error_type=type(error).__name__ if error else None,
+                error_type=getattr(error, "category", type(error).__name__) if error else None,
                 question=request.query, answer="".join(answer_parts), sources=sources,
             )
 
@@ -565,9 +567,9 @@ async def chat(request: ChatRequest, session: dict = Depends(require_session)) -
             model_name=request.model_settings.model if request.model_settings else os.getenv("LLM_MODEL"),
             retrieval_duration_ms=trace_context.get("retrieval_duration_ms"),
             model_duration_ms=(time.perf_counter() - model_started) * 1000 if model_started else None,
-            input_chars=len(request.query), error_type=type(error).__name__, question=request.query,
+            input_chars=len(request.query), error_type=getattr(error, "category", type(error).__name__), question=request.query,
         )
-        raise HTTPException(status_code=502, detail="LLM provider request failed.") from error
+        raise HTTPException(status_code=502, detail=getattr(error, "public_message", "模型服务请求失败，请稍后重试。")) from error
 
 
 @app.post("/chat/stream", tags=["chat"])
@@ -615,7 +617,7 @@ async def chat_stream(request: ChatRequest, session: dict = Depends(require_sess
             error = caught
             trace_status = "error"
             logger.exception("LLM streaming response failed")
-            yield event("error", {"message": "LLM 流式生成失败，请检查模型服务配置后重试。", "trace_id": trace_id})
+            yield event("error", {"message": getattr(caught, "public_message", "模型流式生成失败，请稍后重试。"), "category": getattr(caught, "category", type(caught).__name__), "partial": bool(answer_parts), "trace_id": trace_id})
         finally:
             record_trace(
                 trace_id=trace_id, session_id=session["id"], endpoint="chat_stream", status=trace_status,
@@ -627,7 +629,7 @@ async def chat_stream(request: ChatRequest, session: dict = Depends(require_sess
                 retrieval_duration_ms=trace_context.get("retrieval_duration_ms"),
                 model_duration_ms=(time.perf_counter() - model_started) * 1000 if model_started else None,
                 first_token_ms=first_token_ms, input_chars=len(request.query), output_chars=output_chars,
-                error_type=type(error).__name__ if error else None,
+                error_type=getattr(error, "category", type(error).__name__) if error else None,
                 question=request.query, answer="".join(answer_parts), sources=sources,
             )
 
