@@ -266,17 +266,18 @@ async def generate_answer(messages: list[dict], config=None, *, allow_fallback: 
                 raise
             if not primary_error.fallback_allowed:
                 raise
-            _emit_diagnostic(on_diagnostic, "fallback_started", category=primary_error.category)
             try:
                 fallback = _fallback_settings(primary)
             except (RuntimeError, ValueError):
                 raise primary_error
             if fallback is None:
                 raise
+            _emit_diagnostic(on_diagnostic, "fallback_started", category=primary_error.category)
             try:
                 payload, _ = await _post_with_resilience(client, messages, fallback, on_diagnostic)
                 _emit_diagnostic(on_diagnostic, "fallback_succeeded", category=primary_error.category)
             except ModelProviderError as fallback_error:
+                _emit_diagnostic(on_diagnostic, "fallback_failed", category=fallback_error.category)
                 raise ModelProviderError(
                     "primary_and_fallback_failed",
                     "主模型暂不可用，备用模型也未能完成请求，请稍后重试或联系管理员。",
