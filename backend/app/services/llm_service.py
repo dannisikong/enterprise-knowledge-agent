@@ -239,13 +239,15 @@ async def _post_with_resilience(client: httpx.AsyncClient, messages: list[dict],
     raise ModelProviderError("network_error", "模型服务连接失败或响应超时，请稍后重试。") from last_error
 
 
-async def generate_answer(messages: list[dict], config=None) -> str:
+async def generate_answer(messages: list[dict], config=None, *, allow_fallback: bool = True) -> str:
     primary = _settings(config)
     timeout = httpx.Timeout(90.0, connect=10.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as client:
         try:
             payload, _ = await _post_with_resilience(client, messages, primary)
         except ModelProviderError as primary_error:
+            if not allow_fallback:
+                raise
             if primary_error.category in {"authentication_error", "model_not_found", "invalid_request", "context_length", "empty_response"}:
                 raise
             try:
