@@ -251,3 +251,30 @@ def test_trace_diagnostics_migration_adds_column_to_legacy_database(tmp_path, mo
     with observability_service._connect() as connection:
         columns = {row["name"] for row in connection.execute("PRAGMA table_info(request_traces)")}
     assert "diagnostics_json" in columns
+
+
+
+def test_trace_diagnostics_summarize_fallback_recovery():
+    context = {"effective_mode": "hybrid"}
+    main._capture_model_event(context, {
+        "event": "fallback_started", "category": "quota_exhausted", "model": "backup-model",
+    })
+    main._capture_model_event(context, {
+        "event": "fallback_succeeded", "category": "quota_exhausted", "model": "backup-model",
+    })
+    diagnostics = main._trace_diagnostics(context)
+    assert diagnostics["failure_stage"] is None
+    assert diagnostics["provider_category"] == "quota_exhausted"
+    assert diagnostics["fallback_used"] is True
+    assert diagnostics["recovery_action"] == "fallback_model"
+    assert diagnostics["recovery_succeeded"] is True
+    assert diagnostics["effective_model"] == "backup-model"
+
+
+def test_trace_diagnostics_mark_unrecovered_model_failure():
+    context = {"failure_stage": "model_generation", "model_events": []}
+    diagnostics = main._trace_diagnostics(context)
+    assert diagnostics["failure_stage"] == "model_generation"
+    assert diagnostics["fallback_used"] is False
+    assert diagnostics["recovery_action"] == "none"
+    assert diagnostics["recovery_succeeded"] is False
