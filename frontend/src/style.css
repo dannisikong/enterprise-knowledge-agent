@@ -382,7 +382,12 @@ h1 { font-size: 21px; margin: 7px 0 0; font-weight: 600; }
 .knowledge-stat span { color: #91a0b8; font-size: 12px; }
 .knowledge-stat strong { color: #edf1fb; font-size: 23px; line-height: 1.2; font-weight: 650; font-variant-numeric: tabular-nums; }
 .document-status { display: inline-flex; align-items: center; gap: 5px; color: #91a0b8; font-size: 11px; }
-.document-status svg { color: #6fc6a0; }
+.document-status svg { color: #91a0b8; }
+.document-status.index-indexed svg { color: #6fc6a0; }
+.document-status.index-failed { color: #f0a2a2; }
+.document-status.index-failed svg { color: #f0a2a2; }
+.document-status.index-indexing { color: #b6a5ff; }
+.document-index-error { color: #e5a0a0; font-size: 11px; line-height: 1.5; }
 .document-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
 .document-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1px solid #35435a; border-radius: 8px; color: #c6d0e2; background: #182538; font: inherit; font-size: 11px; cursor: pointer; }
 .document-actions button:hover:not(:disabled) { border-color: #7e70c8; color: #e7e0ff; }

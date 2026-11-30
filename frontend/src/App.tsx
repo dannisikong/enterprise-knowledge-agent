@@ -12,6 +12,8 @@ import { apiFetch, ensureSession } from "./services/api";
 type KnowledgeDocument = {
   id: string; filename: string; size: number; status: string;
   character_count: number; chunk_count: number; embedded_chunk_count: number;
+  embedding_status: "pending" | "indexing" | "indexed" | "failed";
+  embedding_error?: string | null;
 };
 type ChatSource = {
   id: number; chunk_id: string; document_id: string; filename: string;
@@ -439,14 +441,21 @@ export default function App() {
         <div className="section-heading document-heading"><div><h3>已上传文档</h3><p>{documents.length} 个文件</p></div><button type="button" onClick={handleReindex} disabled={reindexing || reindexingDocumentId !== null || deletingDocumentId !== null || documents.length === 0}>{reindexing ? "正在生成向量…" : "全部重新索引"}</button></div>
         {documents.length === 0 ? <div className="empty-state"><FileText size={23} /><span>还没有文档，上传一份资料开始构建知识库</span></div> :
           <div className="document-list">{documents.map(document => {
-            const fullyIndexed = document.chunk_count > 0 && document.embedded_chunk_count === document.chunk_count;
-            const indexLabel = fullyIndexed ? "向量已索引" : document.embedded_chunk_count > 0 ? "部分索引" : "待建立向量";
+            const indexLabel = document.embedding_status === "indexed" ? "向量已索引"
+              : document.embedding_status === "indexing" ? "正在建立向量"
+              : document.embedding_status === "failed" ? "索引失败，可重试"
+              : "待建立向量";
+            const statusIcon = document.embedding_status === "indexed" ? <CheckCircle2 size={13} />
+              : document.embedding_status === "failed" ? <AlertCircle size={13} />
+              : document.embedding_status === "indexing" ? <Loader2 className="spin" size={13} />
+              : <RefreshCw size={13} />;
             return <article className="document-row" key={document.id}>
               <div className="file-icon"><FileText size={19} /></div>
               <div className="file-info">
                 <strong>{document.filename}</strong>
                 <span>{formatSize(document.size)} · {document.character_count.toLocaleString()} 字符 · {document.chunk_count} 个片段 · {document.embedded_chunk_count} 个向量</span>
-                <span className="document-status"><CheckCircle2 size={13} />解析完成 · {indexLabel}</span>
+                <span className={"document-status index-" + document.embedding_status}>{statusIcon}解析完成 · {indexLabel}</span>
+                {document.embedding_error && <span className="document-index-error">{document.embedding_error}</span>}
               </div>
               <div className="document-actions">
                 <button type="button" title="重新索引此文档" aria-label={"重新索引 " + document.filename} disabled={reindexing || reindexingDocumentId !== null || deletingDocumentId !== null} onClick={() => handleDocumentReindex(document)}>
