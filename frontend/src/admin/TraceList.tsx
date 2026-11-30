@@ -26,7 +26,7 @@ function TraceStatusBadge({ status }: { status: TraceStatus }) {
   return <span className={`admin-trace-status ${status}`}>{statusLabels[status] || status}</span>;
 }
 
-function TraceCard({ trace }: { trace: AdminTrace }) {
+function TraceCard({ trace, onSelect }: { trace: AdminTrace; onSelect: (traceId: string) => void }) {
   return <article className="admin-trace-card">
     <div className="admin-trace-card-top">
       <TraceStatusBadge status={trace.status}/>
@@ -44,11 +44,11 @@ function TraceCard({ trace }: { trace: AdminTrace }) {
       </span>}
     </div>
     {trace.error_type && <p className="admin-trace-error">错误类型：{trace.error_type}</p>}
-    <div className="admin-trace-id">Trace ID：{trace.trace_id}</div>
+    <div className="admin-trace-card-footer"><div className="admin-trace-id">Trace ID：{trace.trace_id}</div><button type="button" onClick={() => onSelect(trace.trace_id)}>查看诊断详情</button></div>
   </article>;
 }
 
-export default function TraceList() {
+export default function TraceList({ onSelectTrace }: { onSelectTrace: (traceId: string) => void }) {
   const [draftQuery, setDraftQuery] = useState("");
   const [draftStatus, setDraftStatus] = useState("");
   const [draftStart, setDraftStart] = useState("");
@@ -137,7 +137,7 @@ export default function TraceList() {
 
     {loading ? <div className="admin-trace-state"><RefreshCw size={18} className="admin-spin"/>正在加载 Trace…</div>
       : page && page.items.length > 0 ? <>
-        <div className="admin-trace-cards">{page.items.map(trace => <TraceCard key={trace.trace_id} trace={trace}/>)}</div>
+        <div className="admin-trace-cards">{page.items.map(trace => <TraceCard key={trace.trace_id} trace={trace} onSelect={onSelectTrace}/>)}</div>
         <div className="admin-pagination">
           <span>第 {pageNumber} / {totalPages} 页</span>
           <div><button onClick={() => goToPage(Math.max(0, filters.offset - PAGE_SIZE))} disabled={!canPrevious}><ChevronLeft size={16}/>上一页</button><button onClick={() => goToPage(filters.offset + PAGE_SIZE)} disabled={!canNext}>下一页<ChevronRight size={16}/></button></div>
