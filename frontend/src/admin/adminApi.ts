@@ -85,3 +85,62 @@ export async function getAdminDashboard(days: number): Promise<DashboardMetric> 
   if (!response.ok) throw new Error("监控数据加载失败，请稍后重试。");
   return response.json() as Promise<DashboardMetric>;
 }
+
+
+export type TraceStatus = "success" | "no_answer" | "error" | "cancelled";
+
+export interface AdminTrace {
+  trace_id: string;
+  session_id: string;
+  conversation_id: string | null;
+  endpoint: string;
+  status: TraceStatus;
+  question: string | null;
+  effective_mode: string | null;
+  result_count: number;
+  model_name: string | null;
+  retrieval_duration_ms: number | null;
+  model_duration_ms: number | null;
+  first_token_ms: number | null;
+  total_duration_ms: number;
+  error_type: string | null;
+  created_at: string;
+  feedback_rating: string | null;
+}
+
+export interface AdminTracePage {
+  items: AdminTrace[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AdminTraceFilters {
+  limit: number;
+  offset: number;
+  status?: TraceStatus;
+  query?: string;
+  start_date?: string;
+  end_date?: string;
+}
+
+export async function getAdminTraces(filters: AdminTraceFilters): Promise<AdminTracePage> {
+  if (!csrfToken) throw new Error("管理员会话已失效，请重新登录。");
+  const params = new URLSearchParams({
+    limit: String(filters.limit),
+    offset: String(filters.offset),
+  });
+  if (filters.status) params.set("status", filters.status);
+  if (filters.query) params.set("query", filters.query);
+  if (filters.start_date) params.set("start_date", filters.start_date);
+  if (filters.end_date) params.set("end_date", filters.end_date);
+  const response = await request(`/admin/observability/traces?${params.toString()}`, {
+    headers: { "X-Admin-CSRF": csrfToken },
+  });
+  if (response.status === 401) {
+    csrfToken = null;
+    throw new Error("管理员会话已过期，请重新登录。");
+  }
+  if (!response.ok) throw new Error("Trace 列表加载失败，请稍后重试。");
+  return response.json() as Promise<AdminTracePage>;
+}

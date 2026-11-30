@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Activity, BookOpen, LogOut, ShieldCheck, LoaderCircle, AlertCircle } from "lucide-react";
+import { Activity, BookOpen, ListFilter, LogOut, ShieldCheck, LoaderCircle, AlertCircle } from "lucide-react";
 import { loginAdmin, logoutAdmin, restoreAdminSession } from "./adminApi";
 import Dashboard from "./Dashboard";
+import TraceList from "./TraceList";
 
 function AdminLogin({ onLogin }: { onLogin: () => void }) {
   const [password, setPassword] = useState("");
@@ -50,6 +51,7 @@ export default function AdminApp() {
   const [authenticated, setAuthenticated] = useState(false);
   const [error, setError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
+  const [activePage, setActivePage] = useState<"dashboard" | "traces">("dashboard");
 
   useEffect(() => {
     let active = true;
@@ -88,7 +90,8 @@ export default function AdminApp() {
       <aside className="admin-sidebar">
         <a className="admin-brand" href="/"><span><BookOpen size={20} /></span><div><strong>Knowledge Agent</strong><small>ADMIN CONSOLE</small></div></a>
         <div className="admin-nav-label">管理中心</div>
-        <div className="admin-nav-item active"><Activity size={17} />运行监控</div>
+        <button className={`admin-nav-item ${activePage === "dashboard" ? "active" : ""}`} onClick={() => setActivePage("dashboard")}><Activity size={17} />运行监控</button>
+        <button className={`admin-nav-item ${activePage === "traces" ? "active" : ""}`} onClick={() => setActivePage("traces")}><ListFilter size={17} />Trace 记录</button>
         <div className="admin-sidebar-bottom">
           <div className="admin-secure-label"><ShieldCheck size={15} />安全管理员会话</div>
           <button className="admin-logout-button" onClick={handleLogout} disabled={loggingOut}>
@@ -98,11 +101,11 @@ export default function AdminApp() {
       </aside>
       <main className="admin-main">
         <header className="admin-topbar">
-          <div><p className="admin-eyebrow">ADMINISTRATION</p><h1>运行监控</h1></div>
+          <div><p className="admin-eyebrow">ADMINISTRATION</p><h1>{activePage === "dashboard" ? "运行监控" : "Trace 记录"}</h1></div>
           <a className="admin-back-link" href="/">返回知识库</a>
         </header>
         {error && <div className="admin-alert"><AlertCircle size={16} />{error}</div>}
-        <Dashboard />
+        {activePage === "dashboard" ? <Dashboard /> : <TraceList />}
       </main>
     </div>
   );
