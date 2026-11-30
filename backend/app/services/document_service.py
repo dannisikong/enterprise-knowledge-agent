@@ -601,7 +601,7 @@ async def upload_zip_documents(file: UploadFile, session_id: str) -> dict:
         skipped = []
         failed = []
         for info in files:
-            normalized = info.filename.replace("\\\\", "/")
+            normalized = info.filename.replace("\\", "/")
             parts = normalized.split("/")
             mode = (info.external_attr >> 16) & 0o170000
             if (normalized.startswith("/") or (parts and ":" in parts[0])
