@@ -179,11 +179,16 @@ async def summarize_conversation(
 
 
 class ModelProviderError(RuntimeError):
-    def __init__(self, category: str, public_message: str, status_code: int | None = None):
+    def __init__(
+        self, category: str, public_message: str, status_code: int | None = None,
+        *, fallback_allowed: bool = False, retry_after: float | None = None,
+    ):
         super().__init__(public_message)
         self.category = category
         self.status_code = status_code
         self.public_message = public_message
+        self.fallback_allowed = fallback_allowed
+        self.retry_after = retry_after
 
 
 def _provider_error(response: httpx.Response) -> ModelProviderError:
@@ -193,7 +198,7 @@ def _provider_error(response: httpx.Response) -> ModelProviderError:
         response.text[:4000],
         response.headers.get("Retry-After"),
     )
-    return ModelProviderError(failure.category, failure.public_message, failure.status_code)
+    return ModelProviderError(failure.category, failure.public_message, failure.status_code, fallback_allowed=failure.fallback_allowed, retry_after=failure.retry_after)
 
 
 def _fallback_settings(primary: tuple[str, str, str]) -> tuple[str, str, str] | None:
@@ -220,7 +225,7 @@ async def _post_with_resilience(client: httpx.AsyncClient, messages: list[dict],
             )
             if response.is_error:
                 failure = classify_provider_error(response.status_code, response.text[:4000], response.headers.get("Retry-After"))
-                error = ModelProviderError(failure.category, failure.public_message, failure.status_code)
+                error = ModelProviderError(failure.category, failure.public_message, failure.status_code, fallback_allowed=failure.fallback_allowed, retry_after=failure.retry_after)
                 if not failure.retryable or attempt == 2:
                     raise error
                 delay = failure.retry_after if failure.retry_after is not None else min(0.5 * (2 ** attempt), 2.0)
@@ -236,7 +241,7 @@ async def _post_with_resilience(client: httpx.AsyncClient, messages: list[dict],
             if attempt == 2:
                 break
             await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
-    raise ModelProviderError("network_error", "模型服务连接失败或响应超时，请稍后重试。") from last_error
+    raise ModelProviderError("network_error", "模型服务连接失败或响应超时，请稍后重试。", fallback_allowed=True) from last_error
 
 
 async def generate_answer(messages: list[dict], config=None, *, allow_fallback: bool = True) -> str:
@@ -248,7 +253,7 @@ async def generate_answer(messages: list[dict], config=None, *, allow_fallback: 
         except ModelProviderError as primary_error:
             if not allow_fallback:
                 raise
-            if primary_error.category in {"authentication_error", "model_not_found", "invalid_request", "context_length", "empty_response"}:
+            if not primary_error.fallback_allowed:
                 raise
             try:
                 fallback = _fallback_settings(primary)
@@ -342,14 +347,14 @@ async def stream_answer(messages: list[dict], config=None) -> AsyncIterator[str]
                         continue
                     if settings_index + 1 < len(settings_to_try):
                         break
-                    raise ModelProviderError("network_error", "模型服务连接失败或响应超时，请稍后重试。") from error
+                    raise ModelProviderError("network_error", "模型服务连接失败或响应超时，请稍后重试。", fallback_allowed=True) from error
                 except ModelProviderError as error:
                     if emitted:
                         raise ModelProviderError("stream_interrupted", "模型流式生成中断，已输出内容不完整，请重新生成。", error.status_code) from error
-                    if error.category in {"authentication_error", "model_not_found", "invalid_request", "context_length", "empty_response"}:
+                    if not error.fallback_allowed:
                         raise
                     if error.category == "rate_limited" and attempt < 2:
-                        await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
+                        await asyncio.sleep(error.retry_after if error.retry_after is not None else min(0.5 * (2 ** attempt), 2.0))
                         continue
                     if error.category == "provider_unavailable" and attempt < 2:
                         await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
