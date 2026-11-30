@@ -562,8 +562,19 @@ MAX_ZIP_UNCOMPRESSED_SIZE = 50 * 1024 * 1024
 MAX_ZIP_COMPRESSION_RATIO = 100
 
 
+def _safe_zip_member_error(error: Exception) -> str:
+    """Return actionable member-level errors without exposing provider internals."""
+    if isinstance(error, zipfile.BadZipFile):
+        return "File data is corrupted or incomplete."
+    if isinstance(error, ValueError):
+        return str(error)[:200]
+    if isinstance(error, OSError):
+        return "File could not be read or stored."
+    return "File could not be processed due to an unexpected error."
+
+
 async def upload_zip_documents(file: UploadFile, session_id: str) -> dict:
-    """Safely import supported documents from one ZIP as independent documents."""
+    """Import ZIP members independently; one bad member must not block valid siblings."""
     raw = await file.read(MAX_ZIP_FILE_SIZE + 1)
     if not raw:
         raise ValueError("The uploaded ZIP file is empty.")
@@ -572,29 +583,29 @@ async def upload_zip_documents(file: UploadFile, session_id: str) -> dict:
 
     try:
         archive = zipfile.ZipFile(BytesIO(raw))
-    except zipfile.BadZipFile as error:
+    except (zipfile.BadZipFile, OSError) as error:
         raise ValueError("Invalid ZIP archive.") from error
 
     with archive:
         entries = archive.infolist()
+        files = [info for info in entries if not info.is_dir()]
         if len(entries) > MAX_ZIP_ENTRIES:
             raise ValueError(f"ZIP contains too many entries. Maximum is {MAX_ZIP_ENTRIES}.")
         if any(info.flag_bits & 0x1 for info in entries):
             raise ValueError("Encrypted ZIP archives are not supported.")
-        total_size = sum(info.file_size for info in entries if not info.is_dir())
+        total_size = sum(info.file_size for info in files)
         if total_size > MAX_ZIP_UNCOMPRESSED_SIZE:
             raise ValueError("ZIP expands beyond the 50 MB processing limit.")
 
         candidates = []
         skipped = []
-        for info in entries:
-            if info.is_dir():
-                continue
-            # Reject traversal, absolute paths, Windows drive paths and symbolic links.
-            normalized = info.filename.replace("\\", "/")
+        failed = []
+        for info in files:
+            normalized = info.filename.replace("\\\\", "/")
             parts = normalized.split("/")
             mode = (info.external_attr >> 16) & 0o170000
-            if normalized.startswith("/") or (parts and ":" in parts[0]) or any(part in {"", ".", ".."} for part in parts) or mode == 0o120000:
+            if (normalized.startswith("/") or (parts and ":" in parts[0])
+                    or any(part in {"", ".", ".."} for part in parts) or mode == 0o120000):
                 raise ValueError("ZIP contains an unsafe file path or symbolic link.")
             name = parts[-1]
             extension = Path(name).suffix.lower()
@@ -610,21 +621,18 @@ async def upload_zip_documents(file: UploadFile, session_id: str) -> dict:
                 raise ValueError("ZIP compression ratio exceeds the safety limit.")
             candidates.append((info, name))
 
-        if not candidates:
-            return {"total_files": len(entries), "uploaded_count": 0, "failed_count": 0,
-                    "skipped_count": len(skipped), "documents": [], "failed": [], "skipped": skipped}
-
-        uploaded, failed = [], []
+        uploaded = []
         used_names = set()
         for info, name in candidates:
             if name in used_names:
                 failed.append({"filename": name, "error": "Duplicate filename in ZIP."})
                 continue
             used_names.add(name)
+            inner_file = None
             try:
                 content = archive.read(info)
                 if len(content) != info.file_size:
-                    raise ValueError("Extracted file size does not match ZIP metadata.")
+                    raise zipfile.BadZipFile("Member size does not match ZIP metadata.")
                 inner_file = UploadFile(
                     filename=name,
                     file=BytesIO(content),
@@ -632,18 +640,18 @@ async def upload_zip_documents(file: UploadFile, session_id: str) -> dict:
                 )
                 uploaded.append(await upload_document(inner_file, session_id))
             except Exception as error:
-                failed.append({"filename": name, "error": str(error)[:300]})
+                failed.append({"filename": name, "error": _safe_zip_member_error(error)})
             finally:
-                if "inner_file" in locals():
+                if inner_file is not None:
                     await inner_file.close()
-                    del inner_file
 
     return {
-        "total_files": len(entries),
+        "total_files": len(files),
         "uploaded_count": len(uploaded),
         "failed_count": len(failed),
         "skipped_count": len(skipped),
         "documents": uploaded,
         "failed": failed,
         "skipped": skipped,
+        "status": "completed" if not failed else ("partial_success" if uploaded else "failed"),
     }

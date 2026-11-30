@@ -100,3 +100,61 @@ def test_zip_upload_reports_partial_document_failures(tmp_path, monkeypatch):
     assert result["uploaded_count"] == 1
     assert result["failed_count"] == 1
     assert result["failed"][0]["filename"] == "empty.txt"
+
+
+def test_zip_upload_continues_when_one_member_read_is_corrupt(tmp_path, monkeypatch):
+    _configure_storage(tmp_path, monkeypatch)
+    payload = _zip([
+        ("corrupt.txt", b"corrupt payload"),
+        ("good.txt", b"valid readable text"),
+    ])
+    original_read = zipfile.ZipFile.read
+
+    def read_with_corrupt_member(self, name, *args, **kwargs):
+        member_name = name.filename if isinstance(name, zipfile.ZipInfo) else name
+        if member_name == "corrupt.txt":
+            raise zipfile.BadZipFile("CRC check failed")
+        return original_read(self, name, *args, **kwargs)
+
+    monkeypatch.setattr(zipfile.ZipFile, "read", read_with_corrupt_member)
+    result = asyncio.run(service.upload_zip_documents(_upload("partial.zip", payload), "session-a"))
+
+    assert result["status"] == "partial_success"
+    assert result["uploaded_count"] == 1
+    assert result["failed_count"] == 1
+    assert result["failed"][0] == {
+        "filename": "corrupt.txt",
+        "error": "File data is corrupted or incomplete.",
+    }
+    assert [item["filename"] for item in service.list_documents("session-a")] == ["good.txt"]
+
+
+def test_zip_upload_reports_all_supported_members_failed(tmp_path, monkeypatch):
+    _configure_storage(tmp_path, monkeypatch)
+    payload = _zip([
+        ("empty-a.txt", b""),
+        ("empty-b.md", b""),
+    ])
+    result = asyncio.run(service.upload_zip_documents(_upload("all-failed.zip", payload), "session-a"))
+
+    assert result["status"] == "failed"
+    assert result["uploaded_count"] == 0
+    assert result["failed_count"] == 2
+    assert result["skipped_count"] == 0
+    assert service.list_documents("session-a") == []
+
+
+def test_zip_upload_sanitizes_unexpected_member_errors(tmp_path, monkeypatch):
+    _configure_storage(tmp_path, monkeypatch)
+    payload = _zip([("secret.txt", b"valid readable text")])
+
+    async def fail_upload(*args, **kwargs):
+        raise RuntimeError("provider failure at /private/server/path with secret=abc")
+
+    monkeypatch.setattr(service, "upload_document", fail_upload)
+    result = asyncio.run(service.upload_zip_documents(_upload("failure.zip", payload), "session-a"))
+
+    assert result["failed_count"] == 1
+    assert result["failed"][0]["error"] == "File could not be processed due to an unexpected error."
+    assert "private" not in result["failed"][0]["error"]
+    assert service.list_documents("session-a") == []
