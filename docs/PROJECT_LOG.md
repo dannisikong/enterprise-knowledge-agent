@@ -87,7 +87,7 @@
 - 阶段 C3：Trace 列表（分页、问题搜索、状态筛选、时间范围过滤），等待用户确认后再开始。
 
 
-## 2026-11-30 — 阶段 C3 Trace 列表开发（PR 待验收）
+## 2026-11-30 — 阶段 C3 Trace 列表开发与合并（PR #24）
 
 ### 已实现
 - 新增管理员 Trace 列表页面，接入现有受保护的 `GET /admin/observability/traces` API。
@@ -104,3 +104,13 @@
 
 ### 约束
 - 本阶段仅提交代码和 PR；不部署、不修改 Render 环境变量。
+
+
+### PR 合并结果
+- PR #24：管理员 Trace 列表，已于 2026-11-30 合并至 main。
+- Merge commit：`56668875be690ecc0ceb2e2a527720d953d00080`。
+- 修复首次 CI 中 AdminApp.tsx 的换行转义问题后，最新 GitHub Actions run 46415049222：Backend tests success；Frontend typecheck/build success。
+- 用户确认已合并；未部署、未修改 Render 环境变量或线上配置。
+
+### 下一步
+- C4：Trace 诊断详情，展示检索证据、模型事件、重试与备用模型切换、失败阶段及反馈；开始前仍需用户确认。
