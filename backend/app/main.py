@@ -536,6 +536,7 @@ async def conversation_chat_stream(
                 trace_id=trace_id, session_id=session["id"], conversation_id=conversation_id,
                 endpoint="conversation_stream", status=trace_status,
                 total_duration_ms=(time.perf_counter() - trace_started) * 1000,
+                diagnostics=_trace_diagnostics(trace_context, failure_stage=None if trace_status in {"success", "no_answer"} else trace_context.get("failure_stage")),
                 requested_mode=trace_context.get("requested_mode"),
                 effective_mode=trace_context.get("effective_mode"),
                 fallback_reason=trace_context.get("fallback_reason"),
