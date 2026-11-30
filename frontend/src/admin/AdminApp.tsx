@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Activity, BookOpen, LogOut, ShieldCheck, LoaderCircle, AlertCircle } from "lucide-react";
 import { loginAdmin, logoutAdmin, restoreAdminSession } from "./adminApi";
+import Dashboard from "./Dashboard";
 
 function AdminLogin({ onLogin }: { onLogin: () => void }) {
   const [password, setPassword] = useState("");
