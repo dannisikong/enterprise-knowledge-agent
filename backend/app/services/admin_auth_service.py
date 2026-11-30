@@ -88,6 +88,27 @@ def authenticate_admin(password: str, client_ip: str | None) -> dict | None:
     return {"token": token, "csrf_token": csrf, "expires_at": expires.isoformat()}
 
 
+def rotate_admin_csrf_token(token: str | None) -> str | None:
+    """Rotate and return a CSRF token for a valid HttpOnly-cookie session.
+
+    The caller must enforce a strict same-origin/allow-listed Origin check before
+    invoking this function. Only the token hash is persisted.
+    """
+    if not token or len(token) > 256:
+        return None
+    initialize_admin_auth()
+    now = _now().isoformat()
+    csrf = secrets.token_urlsafe(32)
+    with _connect() as connection:
+        cursor = connection.execute(
+            "UPDATE admin_sessions SET csrf_hash = ? WHERE token_hash = ? AND expires_at > ?",
+            (_hash(csrf), _hash(token), now),
+        )
+        if cursor.rowcount != 1:
+            return None
+    return csrf
+
+
 def validate_admin_session(token: str | None, csrf_token: str | None = None) -> bool:
     if not token or len(token) > 256:
         return False

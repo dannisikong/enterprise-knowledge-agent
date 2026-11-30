@@ -32,3 +32,21 @@
 1. 从阶段 C1 开始：管理员登录与后台基础框架。
 2. 先检查当前认证路由、CORS、Cookie/CSRF、前端路由和 API 客户端，再实施。
 3. 创建独立分支和 PR；完成测试后等待用户确认合并，不部署。
+
+## 2026-11-30 — 阶段 C1 开发提交（PR #22）
+
+### 已实现
+- 新增独立 `/admin` 前端入口，普通聊天入口 `/` 保持原样。
+- 新增管理员登录页、登录后后台框架和退出登录操作。
+- 管理员 API 客户端使用 HttpOnly Cookie + 内存 CSRF Token，不将管理员凭证写入 LocalStorage/SessionStorage。
+- 新增 `POST /admin/auth/csrf`：要求请求 Origin 精确匹配 `CORS_ORIGINS`，并验证有效会话 Cookie 后轮换 CSRF Token，以支持刷新页面后的安全恢复。
+- 新增 CSRF Token 轮换、旧 Token 失效、非法 Origin 和无效会话测试。
+
+### PR 与验证
+- PR #22：`feat/admin-auth-shell-c1` → `main`。
+- GitHub Actions run 46378847693：Backend tests success；Frontend typecheck/build success。
+- PR 尚待用户审核合并；未部署、未修改 Render 配置。
+
+### 下一步
+- 用户审核并确认合并 PR #22。
+- 合并后继续 C2 Dashboard。
