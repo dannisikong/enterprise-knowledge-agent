@@ -58,6 +58,10 @@ def initialize_storage() -> None:
         columns = {row["name"] for row in connection.execute("PRAGMA table_info(documents)").fetchall()}
         if "session_id" not in columns:
             connection.execute("ALTER TABLE documents ADD COLUMN session_id TEXT")
+        if "embedding_status" not in columns:
+            connection.execute("ALTER TABLE documents ADD COLUMN embedding_status TEXT NOT NULL DEFAULT 'pending'")
+        if "embedding_error" not in columns:
+            connection.execute("ALTER TABLE documents ADD COLUMN embedding_error TEXT")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_documents_session_id ON documents(session_id)")
         connection.execute("""
             CREATE TABLE IF NOT EXISTS document_chunks (
@@ -216,7 +220,7 @@ def list_documents(session_id: str) -> list[dict]:
             SELECT d.id, d.filename, d.content_type, d.size, d.status, d.created_at,
                    length(d.extracted_text) AS character_count,
                    COUNT(c.id) AS chunk_count,
-                   SUM(CASE WHEN c.embedding IS NOT NULL THEN 1 ELSE 0 END) AS embedded_chunk_count
+                   SUM(CASE WHEN c.embedding IS NOT NULL THEN 1 ELSE 0 END) AS embedded_chunk_count,\n                   d.embedding_status, d.embedding_error
             FROM documents d
             LEFT JOIN document_chunks c ON c.document_id = d.id
             WHERE d.session_id = ?
