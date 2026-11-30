@@ -232,7 +232,8 @@ def list_documents(session_id: str) -> list[dict]:
             SELECT d.id, d.filename, d.content_type, d.size, d.status, d.created_at,
                    length(d.extracted_text) AS character_count,
                    COUNT(c.id) AS chunk_count,
-                   SUM(CASE WHEN c.embedding IS NOT NULL THEN 1 ELSE 0 END) AS embedded_chunk_count,\n                   d.embedding_status, d.embedding_error
+                   SUM(CASE WHEN c.embedding IS NOT NULL THEN 1 ELSE 0 END) AS embedded_chunk_count,
+                   d.embedding_status, d.embedding_error
             FROM documents d
             LEFT JOIN document_chunks c ON c.document_id = d.id
             WHERE d.session_id = ?
