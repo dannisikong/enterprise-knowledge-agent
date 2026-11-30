@@ -592,7 +592,7 @@ async def chat(request: ChatRequest, session: dict = Depends(require_session)) -
         record_trace(
             trace_id=trace_id, session_id=session["id"], endpoint="chat", status="success",
             total_duration_ms=(time.perf_counter() - trace_started) * 1000,
-            diagnostics=_trace_diagnostics(trace_context, failure_stage=None),
+            diagnostics=_trace_diagnostics(trace_context, clear_failure_stage=True, request_succeeded=True),
             requested_mode=trace_context.get("requested_mode"), effective_mode=trace_context.get("effective_mode"),
             fallback_reason=trace_context.get("fallback_reason"), reranker_status=trace_context.get("reranker_status"),
             retrieved_chunks=trace_context.get("retrieved_chunks", []),
