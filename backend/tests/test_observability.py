@@ -194,3 +194,60 @@ def test_trace_retention_deletes_old_records_and_feedback(tmp_path, monkeypatch)
     observability_service.submit_feedback(trace_id, owner["session_id"], "correct")
     assert observability_service.cleanup_expired_traces(retention_days=1) == 1
     assert observability_service.get_trace(trace_id, owner["session_id"]) is None
+
+
+
+def test_trace_persists_structured_recovery_diagnostics(tmp_path, monkeypatch):
+    _configure_storage(tmp_path, monkeypatch)
+    owner = create_session()
+    trace_id = observability_service.new_trace_id()
+    diagnostics = {
+        "failure_stage": None,
+        "provider_category": "quota_exhausted",
+        "retry_count": 0,
+        "fallback_used": True,
+        "recovery_action": "fallback_model",
+        "recovery_succeeded": True,
+        "model_events": [
+            {"event": "fallback_started", "category": "quota_exhausted", "attempt": None},
+            {"event": "fallback_succeeded", "category": "quota_exhausted", "attempt": None},
+        ],
+    }
+    observability_service.record_trace(
+        trace_id=trace_id,
+        session_id=owner["session_id"],
+        endpoint="chat",
+        status="success",
+        total_duration_ms=42,
+        diagnostics=diagnostics,
+    )
+    trace = observability_service.get_trace(trace_id, owner["session_id"])
+    assert trace["diagnostics"] == diagnostics
+
+
+def test_trace_diagnostics_migration_adds_column_to_legacy_database(tmp_path, monkeypatch):
+    import sqlite3
+
+    db_path = tmp_path / "knowledge.db"
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(observability_service, "_db_path", lambda: db_path)
+    with sqlite3.connect(db_path) as connection:
+        connection.execute("""
+            CREATE TABLE request_traces (
+                trace_id TEXT PRIMARY KEY, session_id TEXT NOT NULL,
+                conversation_id TEXT, endpoint TEXT NOT NULL, status TEXT NOT NULL,
+                requested_mode TEXT, effective_mode TEXT, fallback_reason TEXT,
+                reranker_status TEXT, result_count INTEGER NOT NULL DEFAULT 0,
+                retrieved_chunks_json TEXT NOT NULL DEFAULT '[]', model_name TEXT,
+                retrieval_duration_ms REAL, model_duration_ms REAL, first_token_ms REAL,
+                total_duration_ms REAL NOT NULL DEFAULT 0, input_chars INTEGER NOT NULL DEFAULT 0,
+                output_chars INTEGER NOT NULL DEFAULT 0, prompt_tokens INTEGER,
+                completion_tokens INTEGER, error_type TEXT, question TEXT, answer TEXT,
+                sources_json TEXT NOT NULL DEFAULT '[]',
+                diagnostic_chunks_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL
+            )
+        """)
+    observability_service.initialize_traces()
+    with observability_service._connect() as connection:
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(request_traces)")}
+    assert "diagnostics_json" in columns
