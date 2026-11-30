@@ -80,11 +80,13 @@ def initialize_storage() -> None:
         connection.execute("""
             UPDATE documents
             SET embedding_status = CASE
-                WHEN (SELECT COUNT(*) FROM document_chunks c WHERE c.document_id = documents.id) > 0
-                 AND (SELECT COUNT(*) FROM document_chunks c WHERE c.document_id = documents.id AND c.embedding IS NOT NULL)
+                WHEN (SELECT COUNT(*) FROM document_chunks c WHERE c.document_id = documents.id) = 0
+                  OR (SELECT COUNT(*) FROM document_chunks c WHERE c.document_id = documents.id AND c.embedding IS NOT NULL) = 0
+                THEN 'pending'
+                WHEN (SELECT COUNT(*) FROM document_chunks c WHERE c.document_id = documents.id AND c.embedding IS NOT NULL)
                      = (SELECT COUNT(*) FROM document_chunks c WHERE c.document_id = documents.id)
                 THEN 'indexed'
-                ELSE 'pending'
+                ELSE 'failed'
             END
             WHERE embedding_status = 'pending' OR embedding_status IS NULL OR embedding_status = ''
         """)
