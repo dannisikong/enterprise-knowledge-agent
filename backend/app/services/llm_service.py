@@ -191,6 +191,16 @@ class ModelProviderError(RuntimeError):
         self.retry_after = retry_after
 
 
+def _emit_diagnostic(callback, event: str, **details) -> None:
+    if callback is None:
+        return
+    try:
+        callback({"event": event, **details})
+    except Exception:
+        # Diagnostics must never affect model execution.
+        return
+
+
 def _provider_error(response: httpx.Response) -> ModelProviderError:
     # Provider payloads can contain account details; never expose or log their raw body.
     failure = classify_provider_error(
@@ -213,7 +223,7 @@ def _fallback_settings(primary: tuple[str, str, str]) -> tuple[str, str, str] | 
     return validated
 
 
-async def _post_with_resilience(client: httpx.AsyncClient, messages: list[dict], settings: tuple[str, str, str]) -> tuple[dict, tuple[str, str, str]]:
+async def _post_with_resilience(client: httpx.AsyncClient, messages: list[dict], settings: tuple[str, str, str], on_diagnostic=None) -> tuple[dict, tuple[str, str, str]]:
     api_key, base_url, model = settings
     last_error: Exception | None = None
     for attempt in range(3):
@@ -229,6 +239,7 @@ async def _post_with_resilience(client: httpx.AsyncClient, messages: list[dict],
                 if not failure.retryable or attempt == 2:
                     raise error
                 delay = failure.retry_after if failure.retry_after is not None else min(0.5 * (2 ** attempt), 2.0)
+                _emit_diagnostic(on_diagnostic, "retry", category=failure.category, attempt=attempt + 1)
                 await asyncio.sleep(delay)
                 continue
             payload = response.json()
@@ -240,16 +251,17 @@ async def _post_with_resilience(client: httpx.AsyncClient, messages: list[dict],
             last_error = error
             if attempt == 2:
                 break
+            _emit_diagnostic(on_diagnostic, "retry", category="network_error", attempt=attempt + 1)
             await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
     raise ModelProviderError("network_error", "模型服务连接失败或响应超时，请稍后重试。", fallback_allowed=True) from last_error
 
 
-async def generate_answer(messages: list[dict], config=None, *, allow_fallback: bool = True) -> str:
+async def generate_answer(messages: list[dict], config=None, *, allow_fallback: bool = True, on_diagnostic=None) -> str:
     primary = _settings(config)
     timeout = httpx.Timeout(90.0, connect=10.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as client:
         try:
-            payload, _ = await _post_with_resilience(client, messages, primary)
+            payload, _ = await _post_with_resilience(client, messages, primary, on_diagnostic)
         except ModelProviderError as primary_error:
             if not allow_fallback:
                 raise
@@ -261,9 +273,12 @@ async def generate_answer(messages: list[dict], config=None, *, allow_fallback: 
                 raise primary_error
             if fallback is None:
                 raise
+            _emit_diagnostic(on_diagnostic, "fallback_started", category=primary_error.category, model=fallback[2])
             try:
-                payload, _ = await _post_with_resilience(client, messages, fallback)
+                payload, _ = await _post_with_resilience(client, messages, fallback, on_diagnostic)
+                _emit_diagnostic(on_diagnostic, "fallback_succeeded", category=primary_error.category, model=fallback[2])
             except ModelProviderError as fallback_error:
+                _emit_diagnostic(on_diagnostic, "fallback_failed", category=fallback_error.category)
                 raise ModelProviderError(
                     "primary_and_fallback_failed",
                     "主模型暂不可用，备用模型也未能完成请求，请稍后重试或联系管理员。",
@@ -319,7 +334,7 @@ async def _stream_attempt(client: httpx.AsyncClient, messages: list[dict], setti
                 yield content
 
 
-async def stream_answer(messages: list[dict], config=None) -> AsyncIterator[str]:
+async def stream_answer(messages: list[dict], config=None, *, on_diagnostic=None) -> AsyncIterator[str]:
     primary = _settings(config)
     timeout = httpx.Timeout(90.0, connect=10.0, read=90.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as client:
@@ -332,19 +347,26 @@ async def stream_answer(messages: list[dict], config=None) -> AsyncIterator[str]
             settings_to_try.append(fallback)
 
         for settings_index, settings in enumerate(settings_to_try):
+            if settings_index == 1:
+                _emit_diagnostic(on_diagnostic, "fallback_started", category="primary_failure", model=settings[2])
             for attempt in range(3):
                 emitted = False
                 try:
                     async for token in _stream_attempt(client, messages, settings):
                         emitted = True
                         yield token
+                    if settings_index == 1:
+                        _emit_diagnostic(on_diagnostic, "fallback_succeeded", category="primary_failure", model=settings[2])
                     return
                 except httpx.TransportError as error:
                     if emitted:
                         raise ModelProviderError("stream_interrupted", "模型流式生成中断，已输出内容不完整，请重新生成。") from error
                     if attempt < 2:
+                        _emit_diagnostic(on_diagnostic, "retry", category="network_error", attempt=attempt + 1)
                         await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
                         continue
+                    if settings_index == 1:
+                        _emit_diagnostic(on_diagnostic, "fallback_failed", category="network_error", model=settings[2])
                     if settings_index + 1 < len(settings_to_try):
                         break
                     raise ModelProviderError("network_error", "模型服务连接失败或响应超时，请稍后重试。", fallback_allowed=True) from error
@@ -352,13 +374,19 @@ async def stream_answer(messages: list[dict], config=None) -> AsyncIterator[str]
                     if emitted:
                         raise ModelProviderError("stream_interrupted", "模型流式生成中断，已输出内容不完整，请重新生成。", error.status_code) from error
                     if not error.fallback_allowed:
+                        if settings_index == 1:
+                            _emit_diagnostic(on_diagnostic, "fallback_failed", category=error.category, model=settings[2])
                         raise
                     if error.category == "rate_limited" and attempt < 2:
+                        _emit_diagnostic(on_diagnostic, "retry", category=error.category, attempt=attempt + 1)
                         await asyncio.sleep(error.retry_after if error.retry_after is not None else min(0.5 * (2 ** attempt), 2.0))
                         continue
                     if error.category == "provider_unavailable" and attempt < 2:
+                        _emit_diagnostic(on_diagnostic, "retry", category=error.category, attempt=attempt + 1)
                         await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
                         continue
+                    if settings_index == 1:
+                        _emit_diagnostic(on_diagnostic, "fallback_failed", category=error.category, model=settings[2])
                     if settings_index + 1 < len(settings_to_try):
                         break
                     raise

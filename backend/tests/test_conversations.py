@@ -72,7 +72,7 @@ def test_streaming_chat_persists_messages_and_sources(tmp_path, monkeypatch):
             })
         return ([{"role": "system", "content": "test"}], [source])
 
-    async def fake_stream(messages, config=None):
+    async def fake_stream(messages, config=None, on_diagnostic=None):
         yield "根据员工手册，"
         yield "年假为五天。[1]"
 
@@ -163,7 +163,7 @@ def test_streaming_chat_builds_summary_and_keeps_recent_history(tmp_path, monkey
         captured["summary"] = summary
         return ([{"role": "system", "content": "test"}], [source])
 
-    async def fake_stream(messages, config=None):
+    async def fake_stream(messages, config=None, on_diagnostic=None):
         yield "回答。"
 
     monkeypatch.setattr(main, "summarize_conversation", fake_summarize)
@@ -206,7 +206,7 @@ def test_summary_failure_does_not_block_chat(tmp_path, monkeypatch):
         captured["summary"] = summary
         return ([{"role": "system", "content": "test"}], [source])
 
-    async def fake_stream(messages, config=None):
+    async def fake_stream(messages, config=None, on_diagnostic=None):
         yield "正常回答。"
 
     monkeypatch.setattr(main, "summarize_conversation", fail_summary)

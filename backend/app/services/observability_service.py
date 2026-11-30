@@ -58,6 +58,7 @@ def initialize_traces() -> None:
                 prompt_tokens INTEGER,
                 completion_tokens INTEGER,
                 error_type TEXT,
+                diagnostics_json TEXT NOT NULL DEFAULT '{}',
                 question TEXT,
                 answer TEXT,
                 sources_json TEXT NOT NULL DEFAULT '[]',
@@ -76,6 +77,7 @@ def initialize_traces() -> None:
         # Additive migration for databases created by earlier PR #13 versions.
         columns = {row["name"] for row in connection.execute("PRAGMA table_info(request_traces)")}
         for name, definition in (
+            ("diagnostics_json", "TEXT NOT NULL DEFAULT '{}'"),
             ("question", "TEXT"),
             ("answer", "TEXT"),
             ("sources_json", "TEXT NOT NULL DEFAULT '[]'"),
@@ -147,6 +149,7 @@ def record_trace(
     input_chars: int = 0,
     output_chars: int = 0,
     error_type: str | None = None,
+    diagnostics: dict[str, Any] | None = None,
     question: str | None = None,
     answer: str | None = None,
     sources: list[dict[str, Any]] | None = None,
@@ -163,9 +166,9 @@ def record_trace(
                     result_count, retrieved_chunks_json, model_name,
                     retrieval_duration_ms, model_duration_ms, first_token_ms,
                     total_duration_ms, input_chars, output_chars,
-                    prompt_tokens, completion_tokens, error_type, question, answer,
+                    prompt_tokens, completion_tokens, error_type, diagnostics_json, question, answer,
                     sources_json, diagnostic_chunks_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 trace_id, session_id, conversation_id, endpoint, status,
                 requested_mode, effective_mode, fallback_reason, reranker_status,
@@ -174,6 +177,7 @@ def record_trace(
                 retrieval_duration_ms, model_duration_ms, first_token_ms,
                 max(0.0, float(total_duration_ms)), max(0, int(input_chars)),
                 max(0, int(output_chars)), (error_type or "")[:128] or None,
+                json.dumps(diagnostics or {}, ensure_ascii=False)[:8000],
                 (question or "")[:2000] or None, (answer or "")[:20000] or None,
                 json.dumps(_safe_sources(sources), ensure_ascii=False),
                 json.dumps(chunks if os.getenv("TRACE_CAPTURE_CHUNK_TEXT", "false").lower() in {"1", "true", "yes", "on"} else [], ensure_ascii=False),
@@ -232,6 +236,10 @@ def get_trace(trace_id: str, session_id: str) -> dict | None:
     if not row:
         return None
     item = _trace_from_row(row)
+    try:
+        item["diagnostics"] = json.loads(item.pop("diagnostics_json") or "{}")
+    except (TypeError, ValueError):
+        item["diagnostics"] = {}
     try:
         item["sources"] = json.loads(item.pop("sources_json") or "[]")
     except (TypeError, ValueError):
