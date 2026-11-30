@@ -156,13 +156,27 @@ async def upload_document(file: UploadFile, session_id: str) -> dict:
             raise ValueError("Document produces too many text chunks.")
 
         vectors: list[list[float]] | None = None
+        embedding_status = "pending"
+        embedding_error = None
         if embeddings_configured():
             try:
                 vectors = await create_embeddings(chunks)
                 if vectors is None or len(vectors) != len(chunks):
                     raise RuntimeError("Embedding provider returned an incomplete vector set.")
-            except Exception as error:
-                raise ValueError(f"Embedding generation failed: {error}") from error
+                dimensions = {len(vector) for vector in vectors}
+                if len(dimensions) != 1 or any(not vector for vector in vectors):
+                    raise RuntimeError("Embedding provider returned inconsistent vector dimensions.")
+                embedding_status = "indexed"
+            except Exception:
+                # Parsing and keyword indexing are independent from the vector provider.
+                # Keep the document and its chunks so retrieval remains available and
+                # a later reindex operation can recover the vector index.
+                vectors = None
+                embedding_status = "failed"
+                embedding_error = (
+                    "Embedding service is unavailable or returned invalid vectors. "
+                    "The document was saved and remains available for keyword retrieval."
+                )
 
         created_at = datetime.now(timezone.utc).isoformat()
         content_type = file.content_type or "application/octet-stream"
@@ -186,7 +200,8 @@ async def upload_document(file: UploadFile, session_id: str) -> dict:
             "id": document_id, "filename": original_name, "content_type": content_type,
             "size": len(content), "status": "ready", "character_count": len(extracted_text),
             "chunk_count": len(chunks),
-            "embedding_status": "indexed" if vectors else "pending",
+            "embedding_status": embedding_status,
+            "embedding_error": embedding_error,
             "created_at": created_at,
         }
     except Exception:
