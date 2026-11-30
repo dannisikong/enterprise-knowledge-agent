@@ -9,6 +9,7 @@ def _configure_db(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("ADMIN_PASSWORD", "test-admin-password-strong")
     monkeypatch.setenv("ADMIN_COOKIE_SECURE", "false")
+    monkeypatch.setenv("CORS_ORIGINS", "http://testserver")
     monkeypatch.setattr(admin_auth_service, "_db_path", lambda: db_path)
     monkeypatch.setattr(observability_service, "_db_path", lambda: db_path)
     observability_service.initialize_traces()
@@ -40,6 +41,37 @@ def test_admin_routes_require_authentication_and_csrf(tmp_path, monkeypatch):
             "/admin/observability/dashboard",
             headers={"X-Admin-CSRF": csrf},
         ).status_code == 401
+
+
+def test_csrf_token_can_be_rotated_after_page_reload_with_origin_check(tmp_path, monkeypatch):
+    _configure_db(tmp_path, monkeypatch)
+    with TestClient(main.app) as client:
+        original = _login(client)
+        assert client.post("/admin/auth/csrf").status_code == 403
+        assert client.post(
+            "/admin/auth/csrf", headers={"Origin": "https://attacker.example"}
+        ).status_code == 403
+        rotated_response = client.post(
+            "/admin/auth/csrf", headers={"Origin": "http://testserver"}
+        )
+        assert rotated_response.status_code == 200
+        rotated = rotated_response.json()["csrf_token"]
+        assert rotated and rotated != original
+        assert client.get(
+            "/admin/auth/me", headers={"X-Admin-CSRF": original}
+        ).status_code == 401
+        assert client.get(
+            "/admin/auth/me", headers={"X-Admin-CSRF": rotated}
+        ).json() == {"authenticated": True}
+
+
+def test_admin_csrf_requires_a_valid_session(tmp_path, monkeypatch):
+    _configure_db(tmp_path, monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/admin/auth/csrf", headers={"Origin": "http://testserver"}
+        )
+        assert response.status_code == 401
 
 
 def test_admin_dashboard_and_global_trace_queries(tmp_path, monkeypatch):
