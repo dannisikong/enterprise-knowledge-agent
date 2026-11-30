@@ -3,7 +3,6 @@ from __future__ import annotations
 import ipaddress
 import os
 from typing import Literal
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Cookie, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
