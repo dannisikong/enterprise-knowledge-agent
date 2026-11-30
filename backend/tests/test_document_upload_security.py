@@ -30,6 +30,59 @@ def test_upload_accepts_valid_text_and_persists_document(tmp_path, monkeypatch):
     assert service.list_documents("session-a")[0]["filename"] == "guide.txt"
 
 
+
+def test_upload_preserves_document_when_embedding_provider_fails(tmp_path, monkeypatch):
+    _configure_storage(tmp_path, monkeypatch)
+    monkeypatch.setattr(service, "embeddings_configured", lambda: True)
+
+    async def failed_embeddings(texts):
+        raise RuntimeError("provider secret detail must not be exposed")
+
+    monkeypatch.setattr(service, "create_embeddings", failed_embeddings)
+    result = asyncio.run(
+        service.upload_document(_upload("guide.txt", b"enterprise keyword searchable content"), "session-a")
+    )
+
+    assert result["status"] == "ready"
+    assert result["embedding_status"] == "failed"
+    assert "saved" in result["embedding_error"]
+    assert "secret" not in result["embedding_error"]
+    documents = service.list_documents("session-a")
+    assert len(documents) == 1
+    assert documents[0]["chunk_count"] == result["chunk_count"]
+    assert documents[0]["embedded_chunk_count"] == 0
+    with service._connect() as connection:
+        row = connection.execute(
+            "SELECT extracted_text FROM documents WHERE id = ?", (result["id"],)
+        ).fetchone()
+        chunks = connection.execute(
+            "SELECT content, embedding FROM document_chunks WHERE document_id = ?", (result["id"],)
+        ).fetchall()
+    assert row["extracted_text"] == "enterprise keyword searchable content"
+    assert chunks and all(chunk["embedding"] is None for chunk in chunks)
+    assert list(service.UPLOAD_DIR.glob("*"))
+    retrieval = asyncio.run(
+        service.search_chunks("keyword searchable content", mode="auto", session_id="session-a")
+    )
+    assert retrieval["mode"] == "keyword_fallback"
+    assert retrieval["results"]
+
+
+def test_upload_rejects_incomplete_embedding_vectors_but_keeps_document(tmp_path, monkeypatch):
+    _configure_storage(tmp_path, monkeypatch)
+    monkeypatch.setattr(service, "embeddings_configured", lambda: True)
+
+    async def incomplete_embeddings(texts):
+        return []
+
+    monkeypatch.setattr(service, "create_embeddings", incomplete_embeddings)
+    result = asyncio.run(
+        service.upload_document(_upload("guide.txt", b"keyword fallback content"), "session-a")
+    )
+    assert result["embedding_status"] == "failed"
+    assert service.list_documents("session-a")[0]["filename"] == "guide.txt"
+
+
 def test_upload_rejects_file_over_size_limit(tmp_path, monkeypatch):
     _configure_storage(tmp_path, monkeypatch)
     monkeypatch.setattr(service, "MAX_FILE_SIZE", 4)
