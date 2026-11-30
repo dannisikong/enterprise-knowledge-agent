@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import AdminApp from "./AdminApp";
+import Dashboard from "./Dashboard";
+import TraceList from "./TraceList";
+import { getAdminDashboard, getAdminTraces, logoutAdmin, restoreAdminSession } from "./adminApi";
+
+vi.mock("./adminApi", () => ({
+  getAdminDashboard: vi.fn(),
+  getAdminTraces: vi.fn(),
+  getAdminTrace: vi.fn(),
+  loginAdmin: vi.fn(),
+  logoutAdmin: vi.fn(),
+  restoreAdminSession: vi.fn(),
+}));
+
+const dashboardFixture = {
+  period_days: 7,
+  total_requests: 12,
+  success_rate: 0.75,
+  error_rate: 0.1,
+  no_answer_rate: 0.15,
+  avg_total_ms: 850,
+  avg_retrieval_ms: 120,
+  avg_model_ms: 700,
+  status_breakdown: [{ status: "success", count: 9 }, { status: "error", count: 1 }, { status: "no_answer", count: 2 }],
+  daily_trend: [{ day: "2026-11-30", total: 12, success: 9, errors: 1, no_answer: 2, avg_total_ms: 850 }],
+  feedback_breakdown: [{ rating: "correct", count: 3 }, { rating: "incorrect", count: 1 }],
+};
+
+const traceFixture = {
+  trace_id: "trace-mobile-001",
+  session_id: "session-001",
+  conversation_id: null,
+  endpoint: "/chat",
+  status: "success" as const,
+  question: "手机端导航是否正常？",
+  effective_mode: "hybrid",
+  result_count: 3,
+  model_name: "qwen-max",
+  retrieval_duration_ms: 100,
+  model_duration_ms: 500,
+  first_token_ms: 200,
+  total_duration_ms: 650,
+  error_type: null,
+  created_at: "2026-11-30T10:00:00Z",
+  feedback_rating: null,
+};
+
+describe("admin mobile experience", () => {
+  beforeEach(() => {
+    vi.mocked(restoreAdminSession).mockResolvedValue(true);
+    vi.mocked(logoutAdmin).mockResolvedValue();
+    vi.mocked(getAdminDashboard).mockResolvedValue(dashboardFixture);
+    vi.mocked(getAdminTraces).mockResolvedValue({ items: [traceFixture], total: 1, limit: 20, offset: 0 });
+  });
+
+  afterEach(() => cleanup());
+
+  it("keeps dashboard, trace navigation and logout available in the admin shell", async () => {
+    render(<AdminApp />);
+    expect(await screen.findByRole("navigation", { name: "管理中心" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /运行监控/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Trace 记录/ }));
+    expect(await screen.findByText("手机端导航是否正常？")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "退出登录" })).toBeTruthy();
+  });
+
+  it("renders dashboard metrics and supports changing the reporting period", async () => {
+    render(<Dashboard />);
+    expect(await screen.findByText("12")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "近 30 天" }));
+    await waitFor(() => expect(getAdminDashboard).toHaveBeenLastCalledWith(30));
+  });
+
+  it("renders trace cards and opens the selected diagnostic record", async () => {
+    const onSelectTrace = vi.fn();
+    render(<TraceList onSelectTrace={onSelectTrace} />);
+    expect(await screen.findByText("手机端导航是否正常？")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "查看诊断详情" }));
+    expect(onSelectTrace).toHaveBeenCalledWith("trace-mobile-001");
+  });
+});
