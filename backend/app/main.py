@@ -616,7 +616,7 @@ async def chat_stream(request: ChatRequest, session: dict = Depends(require_sess
             error = caught
             trace_status = "error"
             logger.exception("LLM streaming response failed")
-            yield event("error", {"message": "LLM 流式生成失败，请检查模型服务配置后重试。", "trace_id": trace_id})
+            yield event("error", {"message": getattr(caught, "public_message", "模型流式生成失败，请稍后重试。"), "category": getattr(caught, "category", type(caught).__name__), "partial": bool(answer_parts), "trace_id": trace_id})
         finally:
             record_trace(
                 trace_id=trace_id, session_id=session["id"], endpoint="chat_stream", status=trace_status,
@@ -628,7 +628,7 @@ async def chat_stream(request: ChatRequest, session: dict = Depends(require_sess
                 retrieval_duration_ms=trace_context.get("retrieval_duration_ms"),
                 model_duration_ms=(time.perf_counter() - model_started) * 1000 if model_started else None,
                 first_token_ms=first_token_ms, input_chars=len(request.query), output_chars=output_chars,
-                error_type=type(error).__name__ if error else None,
+                error_type=getattr(error, "category", type(error).__name__) if error else None,
                 question=request.query, answer="".join(answer_parts), sources=sources,
             )
 
