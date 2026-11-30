@@ -104,7 +104,7 @@ def cleanup_expired_data() -> None:
     delete_sessions(expired)
 
 
-def _trace_diagnostics(context: dict, *, failure_stage: str | None = None, clear_failure_stage: bool = False) -> dict:
+def _trace_diagnostics(context: dict, *, failure_stage: str | None = None, clear_failure_stage: bool = False, request_succeeded: bool = False) -> dict:
     events = context.get("model_events", [])[-20:]
     fallback_used = any(item.get("event") == "fallback_started" for item in events)
     fallback_succeeded = any(item.get("event") == "fallback_succeeded" for item in events)
@@ -122,7 +122,9 @@ def _trace_diagnostics(context: dict, *, failure_stage: str | None = None, clear
         "retry_count": retries,
         "fallback_used": fallback_used,
         "recovery_action": recovery_action,
-        "recovery_succeeded": fallback_succeeded if fallback_used else bool(retries or recovery_action in {"keyword_fallback", "reranker_fallback"}),
+        "recovery_succeeded": fallback_succeeded if fallback_used else (
+            request_succeeded and bool(retries or recovery_action in {"keyword_fallback", "reranker_fallback"})
+        ),
         "effective_model": next((item.get("model") for item in reversed(events) if item.get("event") == "fallback_succeeded"), None),
         "model_events": events,
     }
@@ -542,7 +544,7 @@ async def conversation_chat_stream(
                 trace_id=trace_id, session_id=session["id"], conversation_id=conversation_id,
                 endpoint="conversation_stream", status=trace_status,
                 total_duration_ms=(time.perf_counter() - trace_started) * 1000,
-                diagnostics=_trace_diagnostics(trace_context, clear_failure_stage=trace_status in {"success", "no_answer"}),
+                diagnostics=_trace_diagnostics(trace_context, clear_failure_stage=trace_status in {"success", "no_answer"}, request_succeeded=trace_status == "success"),
                 requested_mode=trace_context.get("requested_mode"),
                 effective_mode=trace_context.get("effective_mode"),
                 fallback_reason=trace_context.get("fallback_reason"),
@@ -576,7 +578,7 @@ async def chat(request: ChatRequest, session: dict = Depends(require_session)) -
             record_trace(
                 trace_id=trace_id, session_id=session["id"], endpoint="chat", status="no_answer",
                 total_duration_ms=(time.perf_counter() - trace_started) * 1000,
-                diagnostics=_trace_diagnostics(trace_context, clear_failure_stage=True),
+                diagnostics=_trace_diagnostics(trace_context, clear_failure_stage=True, request_succeeded=True),
                 requested_mode=trace_context.get("requested_mode"), effective_mode=trace_context.get("effective_mode"),
                 fallback_reason=trace_context.get("fallback_reason"), reranker_status=trace_context.get("reranker_status"),
                 retrieved_chunks=[], model_name=request.model_settings.model if request.model_settings else os.getenv("LLM_MODEL"),
