@@ -77,6 +77,17 @@ def initialize_storage() -> None:
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_chunks_document_id ON document_chunks(document_id)"
         )
+        connection.execute("""
+            UPDATE documents
+            SET embedding_status = CASE
+                WHEN (SELECT COUNT(*) FROM document_chunks c WHERE c.document_id = documents.id) > 0
+                 AND (SELECT COUNT(*) FROM document_chunks c WHERE c.document_id = documents.id AND c.embedding IS NOT NULL)
+                     = (SELECT COUNT(*) FROM document_chunks c WHERE c.document_id = documents.id)
+                THEN 'indexed'
+                ELSE 'pending'
+            END
+            WHERE embedding_status = 'pending' OR embedding_status IS NULL OR embedding_status = ''
+        """)
 
 
 def _validate_docx_archive(path: Path) -> None:
@@ -186,8 +197,8 @@ async def upload_document(file: UploadFile, session_id: str) -> dict:
         content_type = file.content_type or "application/octet-stream"
         with _connect() as connection:
             connection.execute(
-                "INSERT INTO documents (id, filename, content_type, size, status, extracted_text, created_at, session_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (document_id, original_name, content_type, len(content), "ready", extracted_text, created_at, session_id),
+                "INSERT INTO documents (id, filename, content_type, size, status, extracted_text, created_at, session_id, embedding_status, embedding_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (document_id, original_name, content_type, len(content), "ready", extracted_text, created_at, session_id, embedding_status, embedding_error),
             )
             connection.executemany(
                 "INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -204,6 +215,7 @@ async def upload_document(file: UploadFile, session_id: str) -> dict:
             "id": document_id, "filename": original_name, "content_type": content_type,
             "size": len(content), "status": "ready", "character_count": len(extracted_text),
             "chunk_count": len(chunks),
+            "embedded_chunk_count": len(vectors) if vectors else 0,
             "embedding_status": embedding_status,
             "embedding_error": embedding_error,
             "created_at": created_at,
@@ -253,9 +265,14 @@ async def reindex_documents(session_id: str) -> dict:
             ).fetchall()
 
         if not chunks:
-            failed.append({"document_id": document_id, "filename": document["filename"], "error": "Document has no text chunks."})
+            safe_error = "文档没有可索引的文本片段。"
+            with _connect() as connection:
+                connection.execute("UPDATE documents SET embedding_status = 'failed', embedding_error = ? WHERE id = ?", (safe_error, document_id))
+            failed.append({"document_id": document_id, "filename": document["filename"], "error": safe_error})
             continue
 
+        with _connect() as connection:
+            connection.execute("UPDATE documents SET embedding_status = 'indexing', embedding_error = NULL WHERE id = ?", (document_id,))
         try:
             vectors = await create_embeddings([row["content"] for row in chunks])
             if vectors is None or len(vectors) != len(chunks):
@@ -269,17 +286,22 @@ async def reindex_documents(session_id: str) -> dict:
                     "UPDATE document_chunks SET embedding = ? WHERE id = ?",
                     [(json.dumps(vector), row["id"]) for row, vector in zip(chunks, vectors)],
                 )
+            with _connect() as connection:
+                connection.execute("UPDATE documents SET embedding_status = 'indexed', embedding_error = NULL WHERE id = ?", (document_id,))
             indexed.append({
                 "document_id": document_id,
                 "filename": document["filename"],
                 "chunk_count": len(chunks),
                 "embedded_chunk_count": len(vectors),
             })
-        except Exception as error:
+        except Exception:
+            safe_error = "Embedding 服务暂时不可用或返回了无效向量。原有向量已保留，可稍后重试。"
+            with _connect() as connection:
+                connection.execute("UPDATE documents SET embedding_status = 'failed', embedding_error = ? WHERE id = ?", (safe_error, document_id))
             failed.append({
                 "document_id": document_id,
                 "filename": document["filename"],
-                "error": str(error)[:500],
+                "error": safe_error,
             })
 
     return {
@@ -333,6 +355,11 @@ async def reindex_document(document_id: str, session_id: str) -> dict:
         ).fetchall()
     if not chunks:
         raise ValueError("Document has no text chunks and cannot be indexed.")
+    with _connect() as connection:
+        connection.execute(
+            "UPDATE documents SET embedding_status = 'indexing', embedding_error = NULL WHERE id = ? AND session_id = ?",
+            (document_id, session_id),
+        )
     try:
         vectors = await create_embeddings([row["content"] for row in chunks])
         if vectors is None or len(vectors) != len(chunks):
@@ -340,23 +367,37 @@ async def reindex_document(document_id: str, session_id: str) -> dict:
         dimensions = {len(vector) for vector in vectors}
         if len(dimensions) != 1 or any(not vector for vector in vectors):
             raise RuntimeError("Embedding provider returned inconsistent vector dimensions.")
-    except Exception as error:
+    except Exception:
+        safe_error = "Embedding 服务暂时不可用或返回了无效向量。原有向量已保留，可稍后重试。"
+        with _connect() as connection:
+            connection.execute(
+                "UPDATE documents SET embedding_status = 'failed', embedding_error = ? WHERE id = ? AND session_id = ?",
+                (safe_error, document_id, session_id),
+            )
         return {
             "document_id": document_id,
             "filename": document["filename"],
             "status": "failed",
+            "embedding_status": "failed",
+            "embedding_error": safe_error,
             "chunk_count": len(chunks),
-            "error": str(error)[:500],
+            "error": safe_error,
         }
     with _connect() as connection:
         connection.executemany(
             "UPDATE document_chunks SET embedding = ? WHERE id = ?",
             [(json.dumps(vector), row["id"]) for row, vector in zip(chunks, vectors)],
         )
+    with _connect() as connection:
+        connection.execute(
+            "UPDATE documents SET embedding_status = 'indexed', embedding_error = NULL WHERE id = ? AND session_id = ?",
+            (document_id, session_id),
+        )
     return {
         "document_id": document_id,
         "filename": document["filename"],
         "status": "indexed",
+        "embedding_status": "indexed",
         "chunk_count": len(chunks),
         "embedded_chunk_count": len(vectors),
     }
