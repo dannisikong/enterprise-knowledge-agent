@@ -202,7 +202,7 @@ export interface AdminTraceDetail extends AdminTrace {
 
 export async function getAdminTrace(traceId: string): Promise<AdminTraceDetail> {
   if (!csrfToken) throw new Error("管理员会话已失效，请重新登录。");
-  const response = await request(\`/admin/observability/traces/\${encodeURIComponent(traceId)}\`, {
+  const response = await request(`/admin/observability/traces/${encodeURIComponent(traceId)}`, {
     headers: { "X-Admin-CSRF": csrfToken },
   });
   if (response.status === 401) {
