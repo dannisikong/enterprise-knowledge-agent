@@ -237,7 +237,7 @@ export default function App() {
           ...(result.skipped || []).map((item: { filename: string; reason: string }) => item.filename + "：" + item.reason)];
         setPageMessage(details.join("，") + (issues.length ? "。\n" + issues.join("\n") : ""));
       } else {
-        setPageMessage("已完成解析与分块：" + result.filename + "，共 " + result.chunk_count + " 个文本块；向量状态：" + (result.embedding_status === "indexed" ? "已建立" : "待配置 Embedding API"));
+        setPageMessage("已完成解析与分块：" + result.filename + "，共 " + result.chunk_count + " 个文本块；向量状态：" + (result.embedding_status === "indexed" ? "已建立" : result.embedding_status === "failed" ? "建立失败，文档已保存，可使用关键词检索，之后可重新建立索引" : "待配置 Embedding API"));
       }
       await loadDocuments();
     } catch (error) {
