@@ -372,9 +372,9 @@ async def stream_answer(messages: list[dict], config=None, *, on_diagnostic=None
                 except ModelProviderError as error:
                     if emitted:
                         raise ModelProviderError("stream_interrupted", "模型流式生成中断，已输出内容不完整，请重新生成。", error.status_code) from error
-                    if settings_index == 1:
-                        _emit_diagnostic(on_diagnostic, "fallback_failed", category=error.category, model=settings[2])
                     if not error.fallback_allowed:
+                        if settings_index == 1:
+                            _emit_diagnostic(on_diagnostic, "fallback_failed", category=error.category, model=settings[2])
                         raise
                     if error.category == "rate_limited" and attempt < 2:
                         _emit_diagnostic(on_diagnostic, "retry", category=error.category, attempt=attempt + 1)
@@ -384,6 +384,8 @@ async def stream_answer(messages: list[dict], config=None, *, on_diagnostic=None
                         _emit_diagnostic(on_diagnostic, "retry", category=error.category, attempt=attempt + 1)
                         await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
                         continue
+                    if settings_index == 1:
+                        _emit_diagnostic(on_diagnostic, "fallback_failed", category=error.category, model=settings[2])
                     if settings_index + 1 < len(settings_to_try):
                         break
                     raise
