@@ -32,7 +32,7 @@
 .admin-welcome-card{display:flex;align-items:flex-start;gap:16px;max-width:760px;margin-top:34px;padding:23px;border:1px solid #2b3b52;border-radius:14px;background:#121e2e}
 .admin-welcome-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid #514779;border-radius:12px;color:#c8bbff;background:#292746}
 .admin-welcome-card h2{margin:1px 0 8px;font-size:16px}.admin-welcome-card p{margin:0;color:#91a0b8;font-size:12px;line-height:1.8}
-@media(max-width:760px){.admin-login-card{padding:27px 22px}.admin-sidebar{position:relative;inset:auto;width:auto;min-height:0;padding:13px;border-right:0;border-bottom:1px solid #253247}.admin-brand{padding:0 5px 12px}.admin-nav-label,.admin-nav-item,.admin-sidebar-bottom{display:none}.admin-shell{display:block}.admin-main{box-sizing:border-box;width:100%;min-height:calc(100vh - 66px);margin:0;padding:22px 15px}.admin-topbar h1{font-size:18px}.admin-welcome-card{padding:17px;gap:12px}}
+@media(max-width:760px){.admin-login-card{padding:27px 22px}.admin-sidebar{box-sizing:border-box;position:relative;inset:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:0;padding:12px 14px;border-right:0;border-bottom:1px solid #253247}.admin-brand{min-width:0;padding:0}.admin-nav-label{display:none}.admin-nav-links{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.admin-nav-item{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;padding:10px 8px;border:1px solid #34445b;border-radius:8px;color:#b9c5d6;background:#142033;font-size:11px;cursor:pointer}.admin-nav-item.active{border-color:#514779;color:#e2dcff;background:#302b50}.admin-sidebar-bottom{display:flex;align-items:center;margin:0}.admin-secure-label{display:none}.admin-logout-button{width:auto;white-space:nowrap;padding:9px 10px;font-size:11px}.admin-shell{display:block}.admin-main{box-sizing:border-box;width:100%;min-height:calc(100vh - 66px);margin:0;padding:20px 15px max(24px,env(safe-area-inset-bottom))}.admin-topbar{align-items:flex-start;padding-bottom:17px}.admin-topbar h1{font-size:18px}.admin-back-link{padding-top:3px;white-space:nowrap}.admin-welcome-card{padding:17px;gap:12px}}
 
 .admin-dashboard{padding-top:27px}
 .admin-dashboard-toolbar{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:21px}
@@ -271,3 +271,38 @@
 .admin-detail-feedback time{color:#788ba4;font-size:9px}
 .admin-detail-feedback p{grid-column:1/-1;margin:0;color:#cbd5e3;font-size:10px;line-height:1.6}
 @media(max-width:760px){.admin-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.admin-detail-metrics>div{padding:11px}.admin-detail-metrics strong{font-size:17px}.admin-detail-panel{padding:13px}.admin-detail-kv{grid-template-columns:1fr}.admin-detail-kv>div{padding:9px 0}.admin-detail-sources>div{flex-direction:column;gap:4px}.admin-detail-sources span{text-align:left}.admin-trace-card-footer{align-items:flex-start;flex-direction:column}.admin-trace-card-footer>button{align-self:flex-end}}
+
+/* C5: keep admin controls usable on narrow touch screens. */
+@media(max-width:760px){
+  .admin-dashboard-actions{flex-wrap:wrap}
+  .admin-period-switch{flex:1;justify-content:space-between}
+  .admin-period-switch button{flex:1;min-height:36px}
+  .admin-refresh-button,.admin-filter-submit,.admin-filter-clear,.admin-pagination button,.admin-detail-back,.admin-trace-card-footer>button{min-height:38px}
+  .admin-trace-toolbar{gap:10px}
+  .admin-trace-toolbar>div{min-width:0}
+  .admin-trace-toolbar h2{font-size:16px}
+  .admin-trace-toolbar p{line-height:1.6}
+  .admin-trace-card-top{flex-wrap:wrap;gap:7px}
+  .admin-pagination{flex-wrap:wrap}
+  .admin-pagination>div{width:100%}
+  .admin-pagination button{flex:1;justify-content:center}
+  .admin-detail-header{align-items:flex-start;flex-wrap:wrap}
+  .admin-detail-header>div{min-width:0;flex:1}
+  .admin-detail-header .admin-trace-status{flex-shrink:0}
+  .admin-detail-kv>div{gap:8px}
+  .admin-detail-kv dt{max-width:44%;white-space:normal}
+  .admin-detail-kv dd{min-width:0;max-width:56%}
+  .admin-detail-feedback{grid-template-columns:minmax(0,1fr);gap:5px}
+  .admin-detail-feedback p{grid-column:auto}
+}
+@media(max-width:380px){
+  .admin-sidebar{padding:10px}
+  .admin-brand strong{font-size:11px}
+  .admin-brand small{font-size:8px}
+  .admin-logout-button{padding:8px;font-size:10px}
+  .admin-main{padding-right:11px;padding-left:11px}
+  .admin-dashboard-actions{align-items:stretch}
+  .admin-period-switch button{padding:7px 5px;font-size:9px}
+  .admin-refresh-button{justify-content:center}
+  .admin-trace-card-footer>button{width:100%}
+}
