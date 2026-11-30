@@ -45,8 +45,8 @@
 ### PR 与验证
 - PR #22：`feat/admin-auth-shell-c1` → `main`。
 - GitHub Actions run 46378847693：Backend tests success；Frontend typecheck/build success。
-- PR 尚待用户审核合并；未部署、未修改 Render 配置。
+- 用户于 2026-11-30 确认 PR #22 已合并；未部署、未修改 Render 配置。
 
 ### 下一步
-- 用户审核并确认合并 PR #22。
+- PR #22 已合并；下一步进入 C2 Dashboard。
 - 合并后继续 C2 Dashboard。
