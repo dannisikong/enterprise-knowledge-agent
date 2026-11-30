@@ -117,8 +117,8 @@ def _trace_diagnostics(context: dict, *, failure_stage: str | None = None, clear
     )
     return {
         "failure_stage": None if clear_failure_stage else (failure_stage or context.get("failure_stage")),
-        "provider_category": next((item.get("category") for item in reversed(events)
-                                   if item.get("event") in {"fallback_started", "retry"}), None),
+        "provider_category": context.get("provider_category") or next((item.get("category") for item in reversed(events)
+                                   if item.get("event") in {"fallback_started", "retry", "fallback_failed"}), None),
         "retry_count": retries,
         "fallback_used": fallback_used,
         "recovery_action": recovery_action,
@@ -335,6 +335,9 @@ async def _retrieve_for_chat(
     trace_context: dict | None = None,
 ) -> tuple[list[dict], list[dict]]:
     if not llm_configured(request.model_settings):
+        if trace_context is not None:
+            trace_context["failure_stage"] = "model_configuration"
+            trace_context["provider_category"] = "model_not_configured"
         raise HTTPException(status_code=503, detail="Please configure a valid chat model in Model Settings.")
     retrieval_started = time.perf_counter()
     if trace_context is not None:
@@ -529,6 +532,7 @@ async def conversation_chat_stream(
             yield event("done", {"assistant_message_id": assistant_message["id"], "trace_id": trace_id})
         except Exception as caught:
             error = caught
+            trace_context["provider_category"] = getattr(caught, "category", type(caught).__name__)
             trace_status = "error"
             logger.exception("Conversation streaming response failed")
             yield event("error", {"message": getattr(caught, "public_message", "模型流式生成失败，请稍后重试。"), "category": getattr(caught, "category", type(caught).__name__), "partial": bool(answer_parts), "trace_id": trace_id})
@@ -600,6 +604,7 @@ async def chat(request: ChatRequest, session: dict = Depends(require_session)) -
     except HTTPException:
         raise
     except Exception as error:
+        trace_context["provider_category"] = getattr(error, "category", type(error).__name__)
         record_trace(
             trace_id=trace_id, session_id=session["id"], endpoint="chat", status="error",
             total_duration_ms=(time.perf_counter() - trace_started) * 1000,
@@ -658,6 +663,7 @@ async def chat_stream(request: ChatRequest, session: dict = Depends(require_sess
             yield event("done", {"trace_id": trace_id})
         except Exception as caught:
             error = caught
+            trace_context["provider_category"] = getattr(caught, "category", type(caught).__name__)
             trace_status = "error"
             logger.exception("LLM streaming response failed")
             yield event("error", {"message": getattr(caught, "public_message", "模型流式生成失败，请稍后重试。"), "category": getattr(caught, "category", type(caught).__name__), "partial": bool(answer_parts), "trace_id": trace_id})
