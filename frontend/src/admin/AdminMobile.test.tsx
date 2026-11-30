@@ -69,7 +69,7 @@ describe("admin mobile experience", () => {
   it("renders dashboard metrics and supports changing the reporting period", async () => {
     render(<Dashboard />);
     expect(await screen.findByText("12")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "近 30 天" }));
+    fireEvent.click(screen.getByRole("button", { name: "30 天" }));
     await waitFor(() => expect(getAdminDashboard).toHaveBeenLastCalledWith(30));
   });
 
