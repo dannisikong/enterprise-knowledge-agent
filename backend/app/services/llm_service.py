@@ -231,7 +231,7 @@ async def _post_with_resilience(client: httpx.AsyncClient, messages: list[dict],
             if not isinstance(content, str) or not content.strip():
                 raise ModelProviderError("empty_response", "模型返回了空内容，请稍后重试。")
             return payload, settings
-        except (httpx.TimeoutException, httpx.NetworkError) as error:
+        except httpx.TransportError as error:
             last_error = error
             if attempt == 2:
                 break
@@ -248,7 +248,10 @@ async def generate_answer(messages: list[dict], config=None) -> str:
         except ModelProviderError as primary_error:
             if primary_error.category in {"authentication_error", "model_not_found", "invalid_request", "context_length", "empty_response"}:
                 raise
-            fallback = _fallback_settings(primary)
+            try:
+                fallback = _fallback_settings(primary)
+            except (RuntimeError, ValueError):
+                raise primary_error
             if fallback is None:
                 raise
             try:
@@ -329,7 +332,7 @@ async def stream_answer(messages: list[dict], config=None) -> AsyncIterator[str]
                         emitted = True
                         yield token
                     return
-                except (httpx.TimeoutException, httpx.NetworkError) as error:
+                except httpx.TransportError as error:
                     if emitted:
                         raise ModelProviderError("stream_interrupted", "模型流式生成中断，已输出内容不完整，请重新生成。") from error
                     if attempt < 2:
