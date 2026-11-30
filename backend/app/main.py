@@ -159,6 +159,7 @@ async def test_model(config: ModelConfig, session: dict = Depends(require_sessio
         await generate_answer(
             [{"role": "user", "content": "Reply with the single word OK."}],
             config,
+            allow_fallback=False,
         )
         return {"ok": True, "message": "Model connection successful."}
     except ValueError as error:
