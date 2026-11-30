@@ -50,3 +50,38 @@ export async function logoutAdmin(): Promise<void> {
   csrfToken = null;
   if (!response.ok) throw new Error("退出登录失败，请刷新页面后重试。");
 }
+
+
+export interface DashboardMetric {
+  period_days: number;
+  total_requests: number;
+  success_rate: number;
+  error_rate: number;
+  no_answer_rate: number;
+  avg_total_ms: number | null;
+  avg_retrieval_ms: number | null;
+  avg_model_ms: number | null;
+  status_breakdown: Array<{ status: string; count: number }>;
+  daily_trend: Array<{
+    day: string;
+    total: number;
+    success: number;
+    errors: number;
+    no_answer: number;
+    avg_total_ms: number | null;
+  }>;
+  feedback_breakdown: Array<{ rating: string; count: number }>;
+}
+
+export async function getAdminDashboard(days: number): Promise<DashboardMetric> {
+  if (!csrfToken) throw new Error("管理员会话已失效，请重新登录。");
+  const response = await request(`/admin/observability/dashboard?days=${days}`, {
+    headers: { "X-Admin-CSRF": csrfToken },
+  });
+  if (response.status === 401) {
+    csrfToken = null;
+    throw new Error("管理员会话已过期，请重新登录。");
+  }
+  if (!response.ok) throw new Error("监控数据加载失败，请稍后重试。");
+  return response.json() as Promise<DashboardMetric>;
+}

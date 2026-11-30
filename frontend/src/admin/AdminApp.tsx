@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Activity, BookOpen, LogOut, ShieldCheck, LoaderCircle, AlertCircle } from "lucide-react";
 import { loginAdmin, logoutAdmin, restoreAdminSession } from "./adminApi";
+import Dashboard from "./Dashboard";
 
 function AdminLogin({ onLogin }: { onLogin: () => void }) {
   const [password, setPassword] = useState("");
@@ -101,10 +102,7 @@ export default function AdminApp() {
           <a className="admin-back-link" href="/">返回知识库</a>
         </header>
         {error && <div className="admin-alert"><AlertCircle size={16} />{error}</div>}
-        <section className="admin-welcome-card">
-          <div className="admin-welcome-icon"><Activity size={22} /></div>
-          <div><h2>管理员后台已就绪</h2><p>认证与会话保护已启用。Dashboard、Trace 列表和诊断详情将在后续 C2–C4 阶段接入。</p></div>
-        </section>
+        <Dashboard />
       </main>
     </div>
   );
