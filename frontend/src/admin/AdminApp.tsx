@@ -91,9 +91,10 @@ export default function AdminApp() {
     <div className="admin-shell">
       <aside className="admin-sidebar">
         <a className="admin-brand" href="/"><span><BookOpen size={20} /></span><div><strong>Knowledge Agent</strong><small>ADMIN CONSOLE</small></div></a>
-        <div className="admin-nav-label">管理中心</div>
-        <button className={`admin-nav-item ${activePage === "dashboard" ? "active" : ""}`} onClick={() => setActivePage("dashboard")}><Activity size={17} />运行监控</button>
-        <button className={`admin-nav-item ${activePage === "traces" ? "active" : ""}`} onClick={() => { setActivePage("traces"); setActiveTraceId(null); }}><ListFilter size={17} />Trace 记录</button>
+        <nav className="admin-nav-links" aria-label="管理中心">
+          <button type="button" aria-current={activePage === "dashboard" ? "page" : undefined} className={`admin-nav-item ${activePage === "dashboard" ? "active" : ""}`} onClick={() => setActivePage("dashboard")}><Activity size={17} /><span>运行监控</span></button>
+          <button type="button" aria-current={activePage === "traces" ? "page" : undefined} className={`admin-nav-item ${activePage === "traces" ? "active" : ""}`} onClick={() => { setActivePage("traces"); setActiveTraceId(null); }}><ListFilter size={17} /><span>Trace 记录</span></button>
+        </nav>
         <div className="admin-sidebar-bottom">
           <div className="admin-secure-label"><ShieldCheck size={15} />安全管理员会话</div>
           <button className="admin-logout-button" onClick={handleLogout} disabled={loggingOut}>
