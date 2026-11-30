@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ArrowDownRight, ArrowUpRight, CheckCircle2, Clock3, RefreshCw, Server, ThumbsDown, ThumbsUp, Zap } from "lucide-react";
-import { DashboardMetric, getAdminDashboard } from "./adminApi";
+import { Activity, AlertCircle, ArrowDownRight, ArrowUpRight, CheckCircle2, Clock3, RefreshCw, Server, ThumbsDown, ThumbsUp, Zap } from "lucide-react";
+import { getAdminDashboard } from "./adminApi";
+import type { DashboardMetric } from "./adminApi";
 
 type Period = 7 | 30 | 90;
 
@@ -59,7 +60,7 @@ function StatusBreakdown({ data }: { data: DashboardMetric["status_breakdown"] }
 
 function FeedbackBreakdown({ data }: { data: DashboardMetric["feedback_breakdown"] }) {
   const positive = data.filter(item => ["positive", "good", "helpful", "correct", "thumbs_up"].includes(item.rating)).reduce((sum, item) => sum + item.count, 0);
-  const negative = data.filter(item => ["negative", "bad", "unhelpful", "incorrect", "thumbs_down"].includes(item.rating)).reduce((sum, item) => sum + item.count, 0);
+  const negative = data.filter(item => ["negative", "bad", "unhelpful", "incorrect", "retrieval_issue", "citation_issue", "thumbs_down"].includes(item.rating)).reduce((sum, item) => sum + item.count, 0);
   const other = data.reduce((sum, item) => sum + item.count, 0) - positive - negative;
   return <div className="admin-feedback-grid">
     <div className="admin-feedback-item positive"><ThumbsUp size={18}/><span>正面反馈</span><strong>{number(positive)}</strong></div>
@@ -76,7 +77,7 @@ export default function Dashboard() {
   const [error, setError] = useState("");
 
   const load = async (days: Period, manual = false) => {
-    if (manual) setRefreshing(true); else setLoading(true);
+    if (manual) setRefreshing(true); else { setLoading(true); setData(null); }
     setError("");
     try {
       const result = await getAdminDashboard(days);
@@ -120,7 +121,7 @@ export default function Dashboard() {
           <TrendChart rows={data.daily_trend}/>
         </article>
         <article className="admin-panel">
-          <div className="admin-panel-heading"><div><h3>请求状态分布</h3><p>各类请求占比</p></div><span className="admin-panel-icon"><ActivityIcon/></span></div>
+          <div className="admin-panel-heading"><div><h3>请求状态分布</h3><p>各类请求占比</p></div><span className="admin-panel-icon"><Activity size={17}/></span></div>
           <StatusBreakdown data={data.status_breakdown}/>
         </article>
       </div>
