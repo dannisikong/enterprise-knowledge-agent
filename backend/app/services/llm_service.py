@@ -251,6 +251,7 @@ async def _post_with_resilience(client: httpx.AsyncClient, messages: list[dict],
             last_error = error
             if attempt == 2:
                 break
+            _emit_diagnostic(on_diagnostic, "retry", category="network_error", attempt=attempt + 1)
             await asyncio.sleep(min(0.5 * (2 ** attempt), 2.0))
     raise ModelProviderError("network_error", "模型服务连接失败或响应超时，请稍后重试。", fallback_allowed=True) from last_error
 
