@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import AdminApp from "./AdminApp";
 import Dashboard from "./Dashboard";
 import TraceList from "./TraceList";
@@ -68,7 +68,10 @@ describe("admin mobile experience", () => {
 
   it("renders dashboard metrics and supports changing the reporting period", async () => {
     render(<Dashboard />);
-    expect(await screen.findByText("12")).toBeTruthy();
+    const totalRequestsLabel = await screen.findByText("请求总量");
+    const totalRequestsCard = totalRequestsLabel.closest("article");
+    expect(totalRequestsCard).not.toBeNull();
+    expect(within(totalRequestsCard as HTMLElement).getByText("12", { selector: "strong" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "30 天" }));
     await waitFor(() => expect(getAdminDashboard).toHaveBeenLastCalledWith(30));
   });
