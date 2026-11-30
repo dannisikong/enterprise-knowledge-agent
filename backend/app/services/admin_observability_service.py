@@ -102,13 +102,19 @@ def admin_get_trace(trace_id: str) -> dict | None:
         if row is None:
             return None
         item = dict(row)
-        for field, target in (("retrieved_chunks_json", "retrieved_chunks"),
-                              ("sources_json", "sources"),
-                              ("diagnostic_chunks_json", "diagnostic_chunks")):
+        import json
+
+        for field, target, default in (
+            ("retrieved_chunks_json", "retrieved_chunks", []),
+            ("sources_json", "sources", []),
+            ("diagnostic_chunks_json", "diagnostic_chunks", []),
+            ("diagnostics_json", "diagnostics", {}),
+        ):
             try:
-                item[target] = __import__("json").loads(item.pop(field) or "[]")
+                item[target] = json.loads(item.pop(field) or json.dumps(default))
             except (TypeError, ValueError):
-                item[target] = []
+                item.pop(field, None)
+                item[target] = default
         feedback = connection.execute(
             "SELECT rating, comment, created_at FROM trace_feedback WHERE trace_id = ? ORDER BY created_at DESC",
             (trace_id,),
