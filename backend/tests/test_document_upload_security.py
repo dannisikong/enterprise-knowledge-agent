@@ -61,6 +61,11 @@ def test_upload_preserves_document_when_embedding_provider_fails(tmp_path, monke
     assert row["extracted_text"] == "enterprise keyword searchable content"
     assert chunks and all(chunk["embedding"] is None for chunk in chunks)
     assert list(service.UPLOAD_DIR.glob("*"))
+    retrieval = asyncio.run(
+        service.search_chunks("keyword searchable content", mode="auto", session_id="session-a")
+    )
+    assert retrieval["mode"] == "keyword_fallback"
+    assert retrieval["results"]
 
 
 def test_upload_rejects_incomplete_embedding_vectors_but_keeps_document(tmp_path, monkeypatch):
