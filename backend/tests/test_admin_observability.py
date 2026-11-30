@@ -87,7 +87,29 @@ def test_admin_dashboard_and_global_trace_queries(tmp_path, monkeypatch):
         model_duration_ms=90,
         question="How many vacation days?",
         answer="The policy provides 15 days.",
-        sources=[{"filename": "leave-policy.pdf", "chunk_index": 1}],
+        retrieved_chunks=[{
+            "chunk_id": "chunk-leave-1",
+            "document_id": "doc-leave",
+            "filename": "leave-policy.pdf",
+            "chunk_index": 1,
+            "score": 0.91,
+        }],
+        sources=[{"id": 1, "chunk_id": "chunk-leave-1", "document_id": "doc-leave",
+                  "filename": "leave-policy.pdf", "chunk_index": 1}],
+        diagnostics={
+            "failure_stage": None,
+            "provider_category": "quota_exhausted",
+            "retry_count": 1,
+            "fallback_used": True,
+            "recovery_action": "fallback_model",
+            "recovery_succeeded": True,
+            "effective_model": "qwen-plus",
+            "model_events": [
+                {"event": "retry", "category": "timeout", "attempt": 1, "model": "qwen-max"},
+                {"event": "fallback_started", "category": "quota_exhausted", "attempt": 1, "model": "qwen-plus"},
+                {"event": "fallback_succeeded", "category": None, "attempt": 1, "model": "qwen-plus"},
+            ],
+        },
     )
     observability_service.submit_feedback(trace_id, "session-a", "correct", "verified")
 
@@ -115,6 +137,12 @@ def test_admin_dashboard_and_global_trace_queries(tmp_path, monkeypatch):
         assert detail.status_code == 200
         assert detail.json()["question"] == "How many vacation days?"
         assert detail.json()["answer"] == "The policy provides 15 days."
+        assert detail.json()["retrieved_chunks"][0]["chunk_id"] == "chunk-leave-1"
+        assert detail.json()["sources"][0]["filename"] == "leave-policy.pdf"
+        assert detail.json()["diagnostics"]["fallback_used"] is True
+        assert detail.json()["diagnostics"]["retry_count"] == 1
+        assert detail.json()["diagnostics"]["model_events"][1]["event"] == "fallback_started"
+        assert "diagnostics_json" not in detail.json()
         assert detail.json()["feedback"][0]["rating"] == "correct"
         assert client.get(
             "/admin/observability/traces/not-found", headers=headers

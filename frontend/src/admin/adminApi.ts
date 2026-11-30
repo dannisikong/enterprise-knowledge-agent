@@ -144,3 +144,72 @@ export async function getAdminTraces(filters: AdminTraceFilters): Promise<AdminT
   if (!response.ok) throw new Error("Trace 列表加载失败，请稍后重试。");
   return response.json() as Promise<AdminTracePage>;
 }
+
+
+export interface TraceModelEvent {
+  event: string;
+  category: string | null;
+  attempt: number | null;
+  model: string | null;
+}
+
+export interface TraceDiagnostics {
+  failure_stage?: string | null;
+  provider_category?: string | null;
+  retry_count?: number;
+  fallback_used?: boolean;
+  recovery_action?: string | null;
+  recovery_succeeded?: boolean | null;
+  effective_model?: string | null;
+  model_events?: TraceModelEvent[];
+}
+
+export interface TraceChunk {
+  chunk_id?: string;
+  document_id?: string;
+  filename?: string;
+  chunk_index?: number | null;
+  score?: number | null;
+  rerank_score?: number | null;
+  content?: string;
+}
+
+export interface TraceSource extends TraceChunk {
+  id?: number | string | null;
+}
+
+export interface TraceFeedback {
+  rating: string;
+  comment: string | null;
+  created_at: string;
+}
+
+export interface AdminTraceDetail extends AdminTrace {
+  requested_mode: string | null;
+  fallback_reason: string | null;
+  reranker_status: string | null;
+  input_chars: number;
+  output_chars: number;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  answer: string | null;
+  diagnostics: TraceDiagnostics;
+  retrieved_chunks: TraceChunk[];
+  diagnostic_chunks: TraceChunk[];
+  sources: TraceSource[];
+  feedback: TraceFeedback[];
+}
+
+export async function getAdminTrace(traceId: string): Promise<AdminTraceDetail> {
+  if (!csrfToken) throw new Error("管理员会话已失效，请重新登录。");
+  const response = await request(`/admin/observability/traces/${encodeURIComponent(traceId)}`, {
+    headers: { "X-Admin-CSRF": csrfToken },
+  });
+  if (response.status === 401) {
+    csrfToken = null;
+    throw new Error("管理员会话已过期，请重新登录。");
+  }
+  if (response.status === 404) throw new Error("这条 Trace 不存在，可能已过期或被清理。");
+  if (!response.ok) throw new Error("Trace 诊断详情加载失败，请稍后重试。");
+  return response.json() as Promise<AdminTraceDetail>;
+}

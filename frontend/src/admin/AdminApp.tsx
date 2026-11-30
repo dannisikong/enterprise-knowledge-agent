@@ -3,6 +3,7 @@ import { Activity, BookOpen, ListFilter, LogOut, ShieldCheck, LoaderCircle, Aler
 import { loginAdmin, logoutAdmin, restoreAdminSession } from "./adminApi";
 import Dashboard from "./Dashboard";
 import TraceList from "./TraceList";
+import TraceDetail from "./TraceDetail";
 
 function AdminLogin({ onLogin }: { onLogin: () => void }) {
   const [password, setPassword] = useState("");
@@ -52,6 +53,7 @@ export default function AdminApp() {
   const [error, setError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
   const [activePage, setActivePage] = useState<"dashboard" | "traces">("dashboard");
+  const [activeTraceId, setActiveTraceId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -91,7 +93,7 @@ export default function AdminApp() {
         <a className="admin-brand" href="/"><span><BookOpen size={20} /></span><div><strong>Knowledge Agent</strong><small>ADMIN CONSOLE</small></div></a>
         <div className="admin-nav-label">管理中心</div>
         <button className={`admin-nav-item ${activePage === "dashboard" ? "active" : ""}`} onClick={() => setActivePage("dashboard")}><Activity size={17} />运行监控</button>
-        <button className={`admin-nav-item ${activePage === "traces" ? "active" : ""}`} onClick={() => setActivePage("traces")}><ListFilter size={17} />Trace 记录</button>
+        <button className={`admin-nav-item ${activePage === "traces" ? "active" : ""}`} onClick={() => { setActivePage("traces"); setActiveTraceId(null); }}><ListFilter size={17} />Trace 记录</button>
         <div className="admin-sidebar-bottom">
           <div className="admin-secure-label"><ShieldCheck size={15} />安全管理员会话</div>
           <button className="admin-logout-button" onClick={handleLogout} disabled={loggingOut}>
@@ -101,11 +103,11 @@ export default function AdminApp() {
       </aside>
       <main className="admin-main">
         <header className="admin-topbar">
-          <div><p className="admin-eyebrow">ADMINISTRATION</p><h1>{activePage === "dashboard" ? "运行监控" : "Trace 记录"}</h1></div>
+          <div><p className="admin-eyebrow">ADMINISTRATION</p><h1>{activePage === "dashboard" ? "运行监控" : activeTraceId ? "Trace 诊断详情" : "Trace 记录"}</h1></div>
           <a className="admin-back-link" href="/">返回知识库</a>
         </header>
         {error && <div className="admin-alert"><AlertCircle size={16} />{error}</div>}
-        {activePage === "dashboard" ? <Dashboard /> : <TraceList />}
+        {activePage === "dashboard" ? <Dashboard /> : activeTraceId ? <TraceDetail traceId={activeTraceId} onBack={() => setActiveTraceId(null)} /> : <TraceList onSelectTrace={setActiveTraceId} />}
       </main>
     </div>
   );
