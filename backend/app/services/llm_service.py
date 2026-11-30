@@ -272,10 +272,10 @@ async def generate_answer(messages: list[dict], config=None, *, allow_fallback: 
                 raise primary_error
             if fallback is None:
                 raise
-            _emit_diagnostic(on_diagnostic, "fallback_started", category=primary_error.category)
+            _emit_diagnostic(on_diagnostic, "fallback_started", category=primary_error.category, model=fallback[2])
             try:
                 payload, _ = await _post_with_resilience(client, messages, fallback, on_diagnostic)
-                _emit_diagnostic(on_diagnostic, "fallback_succeeded", category=primary_error.category)
+                _emit_diagnostic(on_diagnostic, "fallback_succeeded", category=primary_error.category, model=fallback[2])
             except ModelProviderError as fallback_error:
                 _emit_diagnostic(on_diagnostic, "fallback_failed", category=fallback_error.category)
                 raise ModelProviderError(
@@ -347,7 +347,7 @@ async def stream_answer(messages: list[dict], config=None, *, on_diagnostic=None
 
         for settings_index, settings in enumerate(settings_to_try):
             if settings_index == 1:
-                _emit_diagnostic(on_diagnostic, "fallback_started", category="primary_failure")
+                _emit_diagnostic(on_diagnostic, "fallback_started", category="primary_failure", model=settings[2])
             for attempt in range(3):
                 emitted = False
                 try:
@@ -355,7 +355,7 @@ async def stream_answer(messages: list[dict], config=None, *, on_diagnostic=None
                         emitted = True
                         yield token
                     if settings_index == 1:
-                        _emit_diagnostic(on_diagnostic, "fallback_succeeded", category="primary_failure")
+                        _emit_diagnostic(on_diagnostic, "fallback_succeeded", category="primary_failure", model=settings[2])
                     return
                 except httpx.TransportError as error:
                     if emitted:
