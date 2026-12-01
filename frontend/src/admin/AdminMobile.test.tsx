@@ -68,8 +68,9 @@ describe("admin mobile experience", () => {
 
   it("renders dashboard metrics and supports changing the reporting period", async () => {
     render(<Dashboard />);
-    const totalRequestsLabel = await screen.findByText("请求总量");
-    const totalRequestsCard = totalRequestsLabel.closest("article");
+    const totalRequestsLabel = (await screen.findAllByText("请求总量")).find((element) => element.tagName === "P");
+    expect(totalRequestsLabel).toBeTruthy();
+    const totalRequestsCard = totalRequestsLabel?.closest("article");
     expect(totalRequestsCard).not.toBeNull();
     expect(within(totalRequestsCard as HTMLElement).getByText("12", { selector: "strong" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "30 天" }));
