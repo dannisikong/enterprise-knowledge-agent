@@ -247,3 +247,29 @@
 ### 下一步
 - D3：Alembic schema migrations、数据库 schema 版本管理、SQLite 数据导出/导入与数据完整性校验。
 - D3 仍先在本地/CI 环境开发与测试；Neon 资源创建、付费资源、生产数据迁移和部署必须另行取得用户明确授权。
+
+
+## 2026-12-01 — 阶段 D3 Alembic 与 SQLite 数据迁移工具合并完成（PR #30）
+
+### 交付内容
+- PR #30：[Alembic migrations and SQLite data transfer](https://github.com/dannisikong/enterprise-knowledge-agent/pull/30)，已由用户确认并 Squash merge 至 `main`。
+- Merge commit：`33bd3c82f21bffed54aacaacbc68dfb08d33e1ed`。
+- 引入 Alembic schema migration 生命周期；初始迁移可为新库创建表/索引，并以增量方式接管受支持的旧 SQLite/PostgreSQL schema，不自动执行破坏性数据改写。
+- 新增 SQLite 数据导出工具：按表输出 JSONL 与 manifest，记录行数和 SHA-256；导出前执行 SQLite integrity check，源 SQLite 数据库保持不变。
+- 新增 SQLite bundle 导入工具，支持 SQLite/PostgreSQL 目标库、事务式写入、冲突安全插入、重复执行、逐表行数和内容摘要验证；校验失败会回滚事务。
+- 保留原有序列化 Embedding 向量，不重新向量化、不改变 Embedding 模型或检索行为。
+- 新增 `docs/DATABASE_MIGRATION.md`，说明迁移命令、边界和安全注意事项。
+
+### CI 验证
+- 最新 GitHub Actions run #146 / ID `46606531127`：Backend 130 passed / 2 skipped；PostgreSQL 16 集成测试 2 passed；Frontend tests、typecheck 和 build 全部成功。
+- 验证覆盖新 SQLite schema、旧 schema 接管、导出/导入完整性、重复执行及 PostgreSQL 16 Alembic/import 集成路径。
+
+### 边界与风险
+- PR #30 仅提供迁移代码和工具，不代表已连接 Neon 或完成生产数据迁移。
+- SQLite bundle 只包含关系型数据；上传的 PDF/DOCX/TXT 原始文件不在 bundle 中，后续 D4/D5 通过 R2 对象迁移处理。
+- 尚未创建 Neon/R2 资源，未修改 Render 环境变量，未迁移生产数据，未部署。
+- 生产连接串不得提交到仓库或发送到聊天；生产导出/导入必须安排停写窗口、备份、校验和回滚步骤，并另行取得用户授权。
+
+### 下一步
+- D3 已完成。下一阶段 D4：实现 Cloudflare R2 S3-compatible 对象存储适配，保留 LocalObjectStorage，覆盖私有对象、随机安全 key、读写删除、权限隔离和失败补偿测试。
+- D4 仍仅做代码与 CI；不创建 R2 bucket、不创建付费资源、不迁移线上文件、不修改 Render 配置、不部署。开始 D4 前先提交具体方案和分支/PR计划，等待用户确认。

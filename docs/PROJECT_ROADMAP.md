@@ -75,7 +75,7 @@
 | D1 | `feat/storage-abstraction-d1` | 统一 SQLite 连接入口；定义 ObjectStorage Protocol 和 LocalObjectStorage；文档处理改为基于 bytes | 已完成（PR #27 已合并；尚未部署） |
 | D2a | `feat/postgres-adapter-d2` | SQLAlchemy 2.x、psycopg 3、连接池、PostgreSQL 引擎配置与连接层测试 | 已完成（PR #28 已合并） |
 | D2b | `feat/postgres-business-compat-d2` | 核心业务服务跨数据库适配、SQLite/PostgreSQL SQL 兼容、PostgreSQL 16 CI 集成测试 | 已完成（PR #29 已合并；尚未连接 Neon 或迁移生产数据） |
-| D3 | `feat/postgres-migrations-d3` | Alembic schema migration、SQLite 导出/导入、数据完整性校验 | 待开始 |
+| D3 | `feat/postgres-migrations-d3` | Alembic schema migration、SQLite 导出/导入、数据完整性校验 | 已完成（PR #30 已合并；尚未迁移生产数据） |
 | D4 | `feat/r2-object-storage-d4` | R2 S3-compatible 实现、对象权限隔离、失败补偿与文件迁移支持 | 待开始 |
 | D5 | `feat/storage-migration-tooling-d5` | SQLite/R2 数据迁移工具、manifest、checksum、幂等与失败恢复 | 待开始 |
 | D6 | `feat/backup-recovery-d6` | PostgreSQL 与对象文件独立备份、加密、保留策略、校验和恢复演练 | 待开始 |
@@ -88,13 +88,14 @@
 - 至少一个加密备份副本放在 Cloudflare 之外或用户控制的离线存储；同账号第二个 R2 bucket 不视为跨供应商备份。
 - 每月进行恢复演练。
 
-**当前 D1/D2 边界**：
+**当前 D1–D3 边界**：
 - 已有统一 SQLite 连接工厂，现有 sqlite3 行为保持兼容。
 - 已有 ObjectStorage Protocol（put/get/delete/list）和 LocalObjectStorage，文档上传、解析、删除及过期会话清理已走存储抽象。
 - D2 已引入 SQLAlchemy 2.x、psycopg 3、DATABASE_URL 解析、PostgreSQL 连接池与 pre-ping；保留本地 SQLite/sqlite3 服务行为。
 - PR #29 已将 Document、Session、Conversation、Observability、Admin Auth 等核心服务接入统一兼容连接边界，并处理消息 `rowid`、`PRAGMA table_info`、`INSERT OR REPLACE`、标量 `MAX()`、`AUTOINCREMENT` 等 SQLite 专属 SQL 差异。
 - GitHub Actions 已启动 PostgreSQL 16 服务执行真实集成测试，覆盖核心 schema 初始化、Session、对话历史/摘要、Trace/反馈/Dashboard 与管理员认证；PR #29 最新 CI：SQLite 后端 127 passed / 1 skipped，PostgreSQL 集成 1 passed，前端检查/构建通过。
-- D2 核心服务的 PostgreSQL 兼容已通过 CI 验证，但尚未连接 Neon 实例，也未完成 Alembic schema migration、历史生产数据迁移和生产环境验证；不能宣称已完成生产切换。
+- D2 核心服务的 PostgreSQL 兼容已通过 CI 验证；D3 已加入 Alembic 初始 schema adoption revision，以及 SQLite JSONL 导出包和事务式 SQLite/PostgreSQL 导入、SHA-256 与逐表行数/内容摘要校验。PR #30 CI：SQLite 后端 130 passed / 2 skipped，PostgreSQL 16 集成 2 passed，前端测试/构建通过。
+- D3 迁移工具已在 CI 的 SQLite 与 PostgreSQL 16 环境验证，但尚未连接 Neon 实例，也未迁移生产历史数据或验证生产环境；导出包不包含上传的原始文件，原始文件迁移留待 D4/D5。
 - D1/D2 均未创建 Neon/R2 资源、迁移生产数据、修改 Render 配置或部署。
 
 **待办**：
@@ -103,7 +104,7 @@
 - [x] 建立 SQLAlchemy/psycopg PostgreSQL 引擎适配与连接层测试（D2 PR #28）。
 - [x] 完成核心业务 SQL 跨数据库兼容及 PostgreSQL 16 CI 集成验证（D2 PR #29）。
 - [ ] 在 D3/D7 之后按授权连接 Neon，执行迁移演练和生产环境验证。
-- [ ] 完成 schema/data migration（D3）。
+- [x] 建立 Alembic schema migration 与 SQLite 数据导出/导入及完整性校验工具（D3 PR #30；尚未迁移生产数据）。
 - [ ] 完成 R2 对象存储适配（D4）。
 - [ ] 完成迁移工具、独立备份与恢复机制（D5–D6）。
 - [ ] 完成切换与回滚准备，并在另行授权后执行生产迁移（D7）。
@@ -170,6 +171,7 @@ PR #15–#29 已合并，但线上部署/验收尚未得到确认。未经用户
 | 管理员监控后台登录、Dashboard、Trace 列表、诊断详情、H5 适配与自动化测试 | PR #22–#26 |
 | 数据库/对象存储抽象（D1） | PR #27 |
 | PostgreSQL 引擎与核心业务兼容（D2） | PR #28–#29 |
+| Alembic schema migration 与 SQLite 数据迁移工具（D3） | PR #30 |
 | 模型容错、Embedding 解耦、索引恢复、ZIP 部分失败、Trace 诊断 | PR #16–#20 |
 
 ## 维护规则
