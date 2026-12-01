@@ -16,7 +16,7 @@ from fastapi import UploadFile
 from starlette.datastructures import Headers
 from pypdf import PdfReader
 
-from app.storage.database import connect_sqlite
+from app.storage.database import connect_database_compat
 from app.storage.object_storage import LocalObjectStorage, ObjectStorage
 from app.services.chunking import split_text
 from app.services.embedding_service import create_embeddings, embeddings_configured
@@ -36,8 +36,8 @@ MAX_CHUNKS_PER_DOCUMENT = 5_000
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
 
-def _connect() -> sqlite3.Connection:
-    return connect_sqlite(DB_PATH)
+def _connect():
+    return connect_database_compat(DB_PATH)
 
 
 def initialize_storage() -> None:

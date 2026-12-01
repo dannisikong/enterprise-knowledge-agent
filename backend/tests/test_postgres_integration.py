@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from app.services import (
+    admin_auth_service,
+    admin_observability_service,
+    conversation_service,
+    document_service,
+    observability_service,
+    session_service,
+)
+
+
+pytestmark = pytest.mark.skipif(
+    not os.getenv("DATABASE_URL", "").startswith(("postgres://", "postgresql://", "postgresql+psycopg://")),
+    reason="PostgreSQL integration database is not configured.",
+)
+
+
+def test_core_services_work_against_postgresql(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ADMIN_PASSWORD", "integration-test-password-123")
+
+    document_service.initialize_storage()
+    session_service.initialize_sessions()
+    conversation_service.initialize_conversations()
+    observability_service.initialize_traces()
+    admin_auth_service.initialize_admin_auth()
+
+    created_session = session_service.create_session()
+    session = session_service.get_session(created_session["token"])
+    assert session is not None
+    assert session["id"] == created_session["session_id"]
+
+    conversation = conversation_service.create_conversation(session["id"])
+    conversation_service.save_message(conversation["id"], "user", "first question")
+    conversation_service.save_message(conversation["id"], "assistant", "first answer")
+    conversation_service.save_message(conversation["id"], "user", "second question")
+    messages = conversation_service.list_messages(conversation["id"])
+    assert [message["role"] for message in messages] == ["user", "assistant", "user"]
+    assert conversation_service.recent_history(conversation["id"], limit=2)[0]["content"] == "first answer"
+
+    pending = conversation_service.messages_to_summarize(conversation["id"], keep_recent=1)
+    assert [message["content"] for message in pending] == ["first question", "first answer"]
+    conversation_service.save_conversation_summary(conversation["id"], "summary", pending[-1]["rowid"])
+    assert conversation_service.get_conversation_memory(conversation["id"])["summary"] == "summary"
+
+    trace_id = observability_service.new_trace_id()
+    observability_service.record_trace(
+        trace_id=trace_id,
+        session_id=session["id"],
+        conversation_id=conversation["id"],
+        endpoint="/chat",
+        status="success",
+        total_duration_ms=12.5,
+        question="first question",
+        answer="grounded answer",
+    )
+    trace = observability_service.get_trace(trace_id, session["id"])
+    assert trace is not None
+    assert trace["question"] == "first question"
+    assert observability_service.submit_feedback(trace_id, session["id"], "correct")["rating"] == "correct"
+    assert admin_observability_service.admin_dashboard()["total_requests"] == 1
+
+    admin = admin_auth_service.authenticate_admin("integration-test-password-123", "127.0.0.1")
+    assert admin is not None
+    assert admin_auth_service.validate_admin_session(admin["token"], admin["csrf_token"])
