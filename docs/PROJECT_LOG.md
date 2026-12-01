@@ -301,3 +301,24 @@
 ### 下一步
 - D4 已完成。下一阶段 D5：实现 SQLite 关系数据与 R2 对象文件迁移工具，设计 manifest、SHA-256 校验、幂等执行、失败续跑/回滚和迁移后对账。
 - D5 开发前先提交详细实施方案和分支/PR计划，等待用户确认；不创建云资源、不执行线上迁移、不修改 Render 配置、不部署。
+
+
+## 2026-12-01 — D5a 迁移 Manifest 基础框架合并（PR #32）
+
+### 交付内容
+- PR #32：[`feat(storage): add durable migration manifest framework`](https://github.com/dannisikong/enterprise-knowledge-agent/pull/32)，用户确认已合并至 main。
+- 新增 `backend/app/storage/migration_manifest.py`：版本化 JSON Manifest、原子文件写入、迁移状态与恢复记录。
+- 记录数据库导出/导入验证状态，以及每个对象的源/目标 Key、大小、SHA-256、迁移状态和安全错误摘要。
+- 新增流式 SHA-256 文件计算，使用有界内存。
+- 新增 `backend/tests/test_migration_manifest.py` 覆盖 Manifest 创建/加载、已验证完成状态、拒绝未验证导入报告和文件 checksum。
+- Merge commit：`4d871eda609eae5c45dfc6da24573c0d5b75ac98`。
+
+### 当前边界
+- 本 PR 仅完成 D5 的 Manifest 和数据库阶段记录基础，不代表完整迁移工具已经完成。
+- R2 文件批量传输、幂等上传/断点续传执行器、迁移后数据库与对象对账、孤儿对象/缺失对象报告仍待 PR #33/#34。
+- 未创建 Neon/R2 资源，未迁移生产数据，未修改 Render 环境变量，未部署。
+- CI 状态需以 PR #32 的 GitHub Checks 页面为准；当前档案不将未核实的 CI 结果标记为通过。
+
+### 下一步
+- D5b：实现本地文件到 R2 的批量迁移、SHA-256 校验、幂等和断点续传。
+- D5c：实现迁移后对账、失败恢复和完整迁移报告。
