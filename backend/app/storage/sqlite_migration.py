@@ -186,9 +186,16 @@ def import_bundle(bundle_dir: str | Path, target_url: str, *, batch_size: int = 
                 table = target_tables[table_name]
                 target_columns = [column.name for column in table.columns]
                 common_columns = [name for name in source_columns if name in target_columns]
+                if engine.dialect.name == "postgresql" and table_name == "messages":
+                    # SQLite's implicit rowid is not a portable identity value.
+                    # Let PostgreSQL generate its sequence_id in original export order.
+                    common_columns = [name for name in common_columns if name != "sequence_id"]
                 if not common_columns:
                     if source_count:
                         raise RuntimeError(f"No compatible columns found for {table_name}.")
+                    target_count = connection.execute(select(table).with_only_columns(table.primary_key.columns[0])).fetchall()
+                    if target_count:
+                        raise RuntimeError(f"Target table {table_name} is not empty but the source bundle has no such table.")
                     report["tables"][table_name] = {
                         "source_rows": 0,
                         "target_rows": 0,
