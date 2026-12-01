@@ -186,8 +186,15 @@ def import_bundle(bundle_dir: str | Path, target_url: str, *, batch_size: int = 
                 table = target_tables[table_name]
                 target_columns = [column.name for column in table.columns]
                 common_columns = [name for name in source_columns if name in target_columns]
-                if source_count and not common_columns:
-                    raise RuntimeError(f"No compatible columns found for {table_name}.")
+                if not common_columns:
+                    if source_count:
+                        raise RuntimeError(f"No compatible columns found for {table_name}.")
+                    report["tables"][table_name] = {
+                        "source_rows": 0,
+                        "target_rows": 0,
+                        "verified": True,
+                    }
+                    continue
 
                 path = bundle / source_info["file"] if source_info.get("file") else None
                 if path is not None:
@@ -231,13 +238,14 @@ def import_bundle(bundle_dir: str | Path, target_url: str, *, batch_size: int = 
                 }
 
             if connection.dialect.name == "postgresql":
-                connection.execute(
-                    sa_text(
-                        "SELECT setval(pg_get_serial_sequence('admin_audit_logs', 'id'), "
-                        "COALESCE((SELECT MAX(id) FROM admin_audit_logs), 1), "
-                        "(SELECT MAX(id) IS NOT NULL FROM admin_audit_logs))"
+                for table_name, column_name in (("admin_audit_logs", "id"), ("messages", "sequence_id")):
+                    connection.execute(
+                        sa_text(
+                            f"SELECT setval(pg_get_serial_sequence('{table_name}', '{column_name}'), "
+                            f"COALESCE((SELECT MAX({column_name}) FROM {table_name}), 1), "
+                            f"(SELECT MAX({column_name}) IS NOT NULL FROM {table_name}))"
+                        )
                     )
-                )
         report["verified"] = True
         return report
     finally:
