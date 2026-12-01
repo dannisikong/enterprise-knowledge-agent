@@ -41,7 +41,7 @@ def test_core_services_work_against_postgresql(monkeypatch, tmp_path):
     conversation_service.save_message(conversation["id"], "user", "second question")
     messages = conversation_service.list_messages(conversation["id"])
     assert [message["role"] for message in messages] == ["user", "assistant", "user"]
-    assert conversation_service.recent_history(conversation["id"], limit=2)[0]["content"] == "assistant"
+    assert conversation_service.recent_history(conversation["id"], limit=2)[0]["content"] == "first answer"
 
     pending = conversation_service.messages_to_summarize(conversation["id"], keep_recent=1)
     assert [message["content"] for message in pending] == ["first question", "first answer"]
