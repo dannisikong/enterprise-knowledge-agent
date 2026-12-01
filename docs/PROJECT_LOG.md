@@ -322,3 +322,29 @@
 ### 下一步
 - D5b：实现本地文件到 R2 的批量迁移、SHA-256 校验、幂等和断点续传。
 - D5c：实现迁移后对账、失败恢复和完整迁移报告。
+
+
+## 2026-12-01 — D5b 本地文件到 R2 迁移执行器合并完成（PR #33）
+
+### 交付内容
+- PR #33：[feat(storage): add resumable local-to-R2 file migration (D5b)](https://github.com/dannisikong/enterprise-knowledge-agent/pull/33)，用户已确认合并至 `main`。
+- 分支：`feat/r2-file-migration-d5b`。
+- Merge commit：`97408ff40cb749495c3755e13f90f4fe9676ebce`。
+- 新增 `backend/app/storage/r2_file_migration.py` 迁移 CLI：从配置的源数据库读取文档元数据，按现有 `{document_id}{lowercase_extension}` Key 规则定位本地原始文件。
+- 对源文件执行大小元数据检查和 SHA-256 计算；上传到对象存储后读回目标对象，重新核对文件大小和 SHA-256，仅校验成功才标记为 `verified`。
+- 复用 D5a Manifest 记录对象迁移进度；已验证对象在重跑时会重新读取目标对象，内容仍一致则跳过，目标对象缺失或不一致则重新上传。
+- 记录源文件缺失、大小不匹配、校验失败和迁移异常；单文件失败不阻断后续文件。失败重试会覆盖之前的成功状态，避免 Manifest 保留错误的 verified 结果。
+- 新增 `docs/R2_FILE_MIGRATION_D5B.md`，说明 SQLite/PostgreSQL 源数据库运行方式、R2 环境变量前置条件、重跑恢复方式与安全边界。
+- 源文件不删除、不修改；不改文档元数据、Embedding、检索或聊天行为。
+
+### CI 验证
+- GitHub Actions Run #168 / ID `46618913257`：Backend tests 163 passed / 2 skipped；PostgreSQL 16 integration tests 2 passed；Frontend tests、typecheck 和 build 全部 success。
+
+### 边界与风险
+- 自动化测试使用内存对象存储模拟器，未访问真实 Cloudflare R2。
+- 未创建 R2 Bucket/API Token，未迁移生产文件，未修改 Render 环境变量，未部署。
+- 迁移执行要求源数据库与本地文件目录来自一致快照；并发上传/删除不属于当前工具的处理范围。
+- 不得在 D5c 对账、备份/恢复验证和单独授权的生产切换前删除本地原始文件。
+
+### 下一步
+- D5b 已完成代码合并。下一阶段 D5c：核对数据库文档记录与 R2 对象清单，识别孤儿对象、缺失文件、大小/Checksum 不一致，输出可审计的迁移对账报告；开发仍仅限代码与 CI，不连接真实 R2、不迁移生产数据、不部署。
