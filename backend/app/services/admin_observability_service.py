@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from sqlalchemy.exc import SQLAlchemyError
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -131,6 +131,6 @@ def admin_audit_logs(limit: int = 50) -> list[dict]:
                 "SELECT action, client_ip, created_at FROM admin_audit_logs ORDER BY created_at DESC LIMIT ?",
                 (max(1, min(int(limit), 100)),),
             ).fetchall()
-        except sqlite3.OperationalError:
+        except SQLAlchemyError:
             return []
     return [dict(row) for row in rows]

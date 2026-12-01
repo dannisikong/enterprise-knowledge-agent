@@ -5,7 +5,7 @@ import logging
 import os
 import sqlite3
 
-from app.storage.database import connect_sqlite
+from app.storage.database import connect_database_compat
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -20,8 +20,8 @@ def _db_path() -> Path:
     return data_dir / "knowledge.db"
 
 
-def _connect() -> sqlite3.Connection:
-    return connect_sqlite(_db_path(), busy_timeout_ms=10_000)
+def _connect():
+    return connect_database_compat(_db_path(), busy_timeout_ms=10_000)
 
 
 def _now() -> str:
