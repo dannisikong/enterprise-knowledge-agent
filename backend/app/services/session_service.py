@@ -4,6 +4,8 @@ import hashlib
 import os
 import secrets
 import sqlite3
+
+from app.storage.database import connect_sqlite
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -18,9 +20,7 @@ def _db_path() -> Path:
 
 
 def _connect() -> sqlite3.Connection:
-    connection = sqlite3.connect(_db_path(), timeout=10)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return connect_sqlite(_db_path())
 
 
 def initialize_sessions() -> None:

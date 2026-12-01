@@ -4,6 +4,8 @@ import json
 import logging
 import os
 import sqlite3
+
+from app.storage.database import connect_sqlite
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,10 +21,7 @@ def _db_path() -> Path:
 
 
 def _connect() -> sqlite3.Connection:
-    connection = sqlite3.connect(_db_path(), timeout=10)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA busy_timeout = 10000")
-    return connection
+    return connect_sqlite(_db_path(), busy_timeout_ms=10_000)
 
 
 def _now() -> str:
