@@ -4,10 +4,11 @@ import asyncio
 import io
 
 import pytest
-from fastapi import UploadFile
+from fastapi import HTTPException, UploadFile
 
 from app.services import document_service
-from app.storage.object_storage import LocalObjectStorage, R2ObjectStorage
+from app.storage.object_storage import LocalObjectStorage, ObjectStorageError, R2ObjectStorage
+from app import main
 
 
 def test_local_storage_remains_default(tmp_path, monkeypatch):
@@ -68,3 +69,28 @@ def test_r2_backed_document_operations_remain_session_isolated(tmp_path, monkeyp
 
     assert document_service.delete_document(result["id"], "session-a") is True
     assert storage.exists(object_keys[0]) is False
+
+
+
+def test_document_upload_returns_safe_503_when_object_storage_is_unavailable(monkeypatch):
+    async def unavailable_upload(file, session_id):
+        raise ObjectStorageError("provider secret and endpoint details")
+
+    monkeypatch.setattr(main, "upload_document", unavailable_upload)
+    monkeypatch.setattr(main, "audit_security_event", lambda *args, **kwargs: None)
+    upload = UploadFile(filename="policy.txt", file=io.BytesIO(b"content"))
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(main.create_document(upload, {"id": "session-a"}))
+
+    assert error.value.status_code == 503
+    assert error.value.detail == "Document storage is temporarily unavailable. Please retry."
+    assert "secret" not in error.value.detail
+
+
+def test_zip_member_storage_failure_message_is_safe():
+    message = document_service._safe_zip_member_error(
+        ObjectStorageError("provider secret and internal endpoint")
+    )
+    assert message == "Object storage is temporarily unavailable. Please retry."
+    assert "secret" not in message
