@@ -108,3 +108,23 @@ def test_checksum_mismatch_is_not_marked_verified(tmp_path):
 
     assert report["failed"] == 1
     assert manifest.payload["objects"]["items"]["doc-4"]["status"] == "failed"
+
+
+def test_one_failed_file_does_not_stop_later_files(tmp_path):
+    source = tmp_path / "uploads"
+    source.mkdir()
+    (source / "doc-5.pdf").write_bytes(b"missing from metadata")
+    (source / "doc-6.txt").write_bytes(b"available")
+    connection = _connection()
+    connection.executemany(
+        "INSERT INTO documents VALUES (?, ?, ?)",
+        [("doc-5", "missing.pdf", 999), ("doc-6", "available.txt", 9)],
+    )
+    storage = MemoryStorage()
+    manifest = _manifest(tmp_path)
+
+    report = migrate_local_files(connection, source, storage, manifest)
+
+    assert report["failed"] == 1
+    assert report["verified"] == 1
+    assert storage.objects["doc-6.txt"] == b"available"
