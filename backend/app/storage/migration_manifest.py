@@ -22,7 +22,11 @@ def _utc_now() -> str:
 def _safe_identifier(value: str, label: str) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > 256:
         raise ValueError(f"Invalid {label}.")
-    return value.strip()
+    normalized = value.strip()
+    # Identifiers are labels, never connection strings or credential-bearing URLs.
+    if "://" in normalized or "\\n" in normalized or "\\r" in normalized:
+        raise ValueError(f"Invalid {label}.")
+    return normalized
 
 
 def _atomic_write(path: Path, payload: dict[str, Any]) -> None:
