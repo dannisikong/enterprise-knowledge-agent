@@ -12,7 +12,7 @@ from app.storage.migration_manifest import MigrationManifest, sha256_file
 from app.storage.object_storage import ObjectStorage, R2ObjectStorage
 
 logger = logging.getLogger(__name__)
-_SAFE_EXTENSION = re.compile(r"^\\.[a-zA-Z0-9]{1,10}$")
+_SAFE_EXTENSION = re.compile(r"^\.[a-zA-Z0-9]{1,10}$")
 
 
 def _document_key(document_id: str, filename: str) -> str:
