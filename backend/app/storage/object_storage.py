@@ -132,7 +132,7 @@ class R2ObjectStorage:
     def _prefix(self, prefix: str) -> str:
         prefix = _validate_key(prefix, allow_empty=True)
         return f"{self.prefix}/{prefix}" if self.prefix and prefix else (
-            self.prefix if self.prefix else prefix
+            f"{self.prefix}/" if self.prefix else prefix
         )
 
     @staticmethod

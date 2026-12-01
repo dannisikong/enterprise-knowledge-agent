@@ -349,13 +349,16 @@ def delete_document(document_id: str, session_id: str) -> bool:
             (document_id, session_id),
         )
     storage = get_object_storage()
-    for object_key in storage.list(f"{document_id}."):
-        try:
-            storage.delete(object_key)
-        except (ObjectStorageError, OSError):
-            # Metadata is already deleted. Leave a provider-side orphan for the
-            # migration/reconciliation tooling rather than failing session work.
-            logger.warning("Could not remove object for deleted document %s", document_id)
+    try:
+        for object_key in storage.list(f"{document_id}."):
+            try:
+                storage.delete(object_key)
+            except Exception:
+                logger.warning("Could not remove object for deleted document %s", document_id)
+    except Exception:
+        # Metadata is already deleted. Leave provider-side orphans for D5
+        # reconciliation rather than failing the user's logical delete.
+        logger.warning("Could not list objects for deleted document %s", document_id)
     return True
 
 
@@ -568,8 +571,14 @@ def cleanup_session_documents(session_ids: list[str]) -> int:
             for row in rows:
                 document_id = row["id"]
                 storage = get_object_storage()
-                for object_key in storage.list(f"{document_id}."):
-                    storage.delete(object_key)
+                try:
+                    for object_key in storage.list(f"{document_id}."):
+                        try:
+                            storage.delete(object_key)
+                        except Exception:
+                            logger.warning("Could not remove expired document object %s", document_id)
+                except Exception:
+                    logger.warning("Could not list expired document objects for %s", document_id)
                 connection.execute("DELETE FROM document_chunks WHERE document_id = ?", (document_id,))
                 connection.execute("DELETE FROM documents WHERE id = ?", (document_id,))
                 deleted += 1
