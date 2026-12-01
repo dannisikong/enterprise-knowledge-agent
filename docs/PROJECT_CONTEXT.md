@@ -4,6 +4,53 @@
 > Purpose: durable handover document for continuing work across ChatGPT conversations.  
 > Rule: distinguish verified repository facts, user-reported deployment state, and pending verification. Never infer a deployment from a merge or CI pass.
 
+## Current status — verified 2026-12-01 (includes 2026-11-30 delivery; supersedes older status sections)
+
+### Main branch and delivery state
+
+- Latest `main` HEAD at this check: `071bc5b62a8442d2feabc38d4f83e450a7bf3247`. The latest application merge is PR #25; the two commits after it update project documentation.
+- PRs #16–#25 are merged. PR #26, “feat(admin): improve mobile admin experience and tests”, is open as of 2026-12-01 and is not merged.
+- PR #21 established `docs/PROJECT_ROADMAP.md` as the backlog/status source of truth and `docs/PROJECT_LOG.md` as the project progress log. This context file and `CHANGELOG.md` remain the cross-conversation handover and concise milestone record.
+- Successful main-branch CI runs were verified for the merged work: #16 `46358486558`; #17 `46360216555`; #18 `46373131979`; #19 `46374856603`; #20 `46377264280`; #21 `46378337050`; #22 `46409729922`; #23 `46414337185`; #24 `46418333049`; #25 `46419816898`. These establish repository CI success, not deployment.
+- Some intermediate PR commits had failed checks during development; later corrected/final checks and the merged-main CI runs succeeded. Do not characterize the intermediate failures as the final merged state.
+- PR #26's latest CI run on 2026-12-01, `46559530392`, completed successfully. This is a PR check only; #26 remains open.
+- No Render deployment SHA or online acceptance of PR #16–#25 was verified in this check. Earlier explicit instruction remains: do not deploy or change Render configuration without separate user approval.
+
+### 2026-11-30 merged delivery — repository-verified
+
+**Model and document resilience (PR #16–#19)**
+- **#16 — model resilience and fallback:** normalized provider error categories (quota, rate limit, auth/permission, invalid request, transient outage); bounded retries and Retry-After handling; optional backend-environment-variable fallback model for streaming and non-streaming calls. Streaming can switch/retry only before the first content token; after output begins it returns an explicit incomplete-response error. Fallback credentials remain backend-only. No Render variables were changed.
+- **#17 — upload/embedding decoupling:** parsed document text and chunks remain saved when embedding generation fails; document remains usable for keyword retrieval and later reindexing; vector count/dimension validation added; upload UI explains the fallback.
+- **#18 — embedding status and recovery:** persistent per-document states pending/indexing/indexed/failed, safe error detail in document list, upload/reindex state transitions, successful retry clears old errors, and legacy SQLite backfill/migration.
+- **#19 — ZIP partial-failure handling:** each supported archive member is processed independently; a corrupt or failing member does not block valid siblings; batch result distinguishes completed/partial_success/failed; unexpected errors are sanitized and temporary uploads are closed deterministically.
+
+**Trace recovery diagnostics (PR #20)**
+- Added backward-compatible `diagnostics_json` with SQLite migration; captures failure stage, provider category, retry count, fallback usage, recovery action/outcome, and bounded model diagnostic events.
+- Streaming and non-streaming model calls emit safe retry/fallback lifecycle events; chat and conversation traces persist diagnostics.
+- PR description reports 113 backend tests passed and frontend typecheck/build passed. No deployment or environment changes.
+
+**Project documentation (PR #21)**
+- Added `docs/PROJECT_ROADMAP.md` as the single source of truth for backlog, priorities, phases, status definitions, and maintenance rules.
+- Added `docs/PROJECT_LOG.md` with the 2026-11-30 project snapshot, architecture decisions, risks, and next step.
+- The roadmap/log explicitly distinguish merged code from deployment and online acceptance.
+
+**Admin console (PR #22–#25)**
+- **#22 — C1 secure admin login and shell:** separate `/admin` entry while preserving `/`; authenticated responsive shell; HttpOnly cookie-based session; CSRF bootstrap/rotation bound to exact allow-listed Origin; admin API calls protected by cookie and `X-Admin-CSRF`. Credentials/CSRF are not persisted in browser storage.
+- **#23 — C2 monitoring dashboard:** 7/30/90-day range, manual refresh, request totals, success/error/no-answer rates, daily trend, status breakdown, average total/retrieval/model latency, feedback counts, and loading/empty/error/expired-session states.
+- **#24 — C3 searchable Trace list:** 20-item pagination, question search, status and date filters, request/latency/retrieval/model/feedback/error metadata, navigation and responsive states.
+- **#25 — C4 Trace diagnostics detail:** per-Trace detail view; decoded diagnostics with safe defaults for malformed/legacy data; request metadata, timing, model/retrieval settings, question/answer, failure classification, retry/fallback events, retrieved chunk metadata, answer sources, and feedback. It clearly indicates when chunk text was not captured; no new trace collection fields were introduced.
+
+### Current admin phase and next actions
+
+- C1–C4 are merged into `main` (repository-verified); this does not establish they are deployed or online-accepted.
+- C5 is represented by open PR #26: mobile admin navigation/layout improvements plus Vitest/jsdom interaction tests for navigation/logout, dashboard period switching, and Trace selection. Its latest PR CI run `46559530392` succeeded on 2026-12-01. Wait for review and explicit merge approval; do not merge or deploy automatically.
+- Reconcile the roadmap's stage E and F rows with the newer delivery/evaluation evidence in a separately authorized documentation pass; the roadmap currently contains older PR #15–#20 deployment wording and says Vector/Hybrid B2 reports remain outstanding, which conflicts with later project records. Do not silently change files outside the authorized archive scope.
+- After C5: verify admin flows and mobile usability against the deployed version only after deployment is separately authorized; address durable storage/backup before relying on Render's ephemeral `/tmp/knowledge-data`; then resume answer-quality evaluation using Trace and feedback.
+- **Deployment boundary:** PR merge and green CI are repository evidence only. Render deployment SHA, environment variables, and live admin acceptance remain unverified.
+- **Archive scope for this update:** only `docs/PROJECT_CONTEXT.md` and `docs/CHANGELOG.md` are updated. No application code, workflows, configuration, secrets, branch protection, Render settings, or deployment were changed.
+
+---
+
 ## Current status — verified 2026-11-28 (supersedes historical next-action notes)
 
 ### Repository state and recent delivery
