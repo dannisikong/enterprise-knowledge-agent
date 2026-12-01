@@ -7,6 +7,7 @@ from sqlalchemy import (
     Index,
     Integer,
     BigInteger,
+    Identity,
     MetaData,
     Float,
     String,
