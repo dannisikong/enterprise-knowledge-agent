@@ -54,6 +54,13 @@ def reconcile_storage(
         for row in rows
     }
 
+    if prefix:
+        documents = {
+            document_id: document
+            for document_id, document in documents.items()
+            if document["object_key"].startswith(prefix)
+        }
+
     report: dict[str, Any] = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "complete": True,
@@ -66,9 +73,11 @@ def reconcile_storage(
         "summary": {},
     }
 
+    listing_succeeded = True
     try:
         object_keys = storage.list(prefix)
     except Exception as error:
+        listing_succeeded = False
         report["complete"] = False
         report["errors"].append({"stage": "list_objects", "message": _safe_error(error)})
         object_keys = []
@@ -125,7 +134,7 @@ def reconcile_storage(
         report["items"].append(item)
 
     # Only infer orphan objects when the complete listing succeeded.
-    if report["complete"]:
+    if listing_succeeded:
         for key in sorted(keys - expected_keys):
             report["items"].append({
                 "document_id": None,
