@@ -9,11 +9,17 @@ class MemoryStorage:
     def __init__(self):
         self.objects = {}
         self.corrupt_reads = False
+        self.unavailable = False
+        self.fail_put = False
 
     def put(self, key, content):
+        if self.fail_put:
+            raise RuntimeError("provider unavailable")
         self.objects[key] = content
 
     def get(self, key):
+        if self.unavailable:
+            raise RuntimeError("provider unavailable")
         value = self.objects[key]
         return value + b"corrupt" if self.corrupt_reads else value
 
@@ -128,3 +134,26 @@ def test_one_failed_file_does_not_stop_later_files(tmp_path):
     assert report["failed"] == 1
     assert report["verified"] == 1
     assert storage.objects["doc-6.txt"] == b"available"
+
+
+
+def test_failed_retry_does_not_leave_previous_verified_status(tmp_path):
+    source = tmp_path / "uploads"
+    source.mkdir()
+    content = b"retry this"
+    (source / "doc-7.txt").write_bytes(content)
+    connection = _connection()
+    connection.execute("INSERT INTO documents VALUES (?, ?, ?)", ("doc-7", "retry.txt", len(content)))
+    storage = MemoryStorage()
+    manifest = _manifest(tmp_path)
+
+    first = migrate_local_files(connection, source, storage, manifest)
+    assert first["verified"] == 1
+
+    storage.unavailable = True
+    storage.fail_put = True
+    second = migrate_local_files(connection, source, storage, manifest)
+
+    assert second["failed"] == 1
+    assert manifest.payload["objects"]["items"]["doc-7"]["status"] == "failed"
+    assert manifest.payload["objects"]["status"] != "verified"
