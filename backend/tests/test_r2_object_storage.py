@@ -160,3 +160,15 @@ def test_r2_list_provider_failure_is_sanitized():
     with pytest.raises(ObjectStorageError, match="listing failed") as error:
         _r2(FailedListClient()).list("")
     assert "credentials" not in str(error.value)
+
+
+
+def test_r2_rejects_non_https_endpoint():
+    with pytest.raises(ValueError, match="HTTPS URL"):
+        R2ObjectStorage(
+            bucket_name="private-documents",
+            endpoint_url="http://account.r2.cloudflarestorage.com",
+            access_key_id="access",
+            secret_access_key="secret",
+            client=FakeR2Client(),
+        )

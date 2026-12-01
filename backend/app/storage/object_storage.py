@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import urlparse
 
 import boto3
 from botocore.config import Config
@@ -94,6 +95,9 @@ class R2ObjectStorage:
     ):
         if not all((bucket_name, endpoint_url, access_key_id, secret_access_key)):
             raise ValueError("R2 storage configuration is incomplete.")
+        parsed_endpoint = urlparse(endpoint_url)
+        if parsed_endpoint.scheme != "https" or not parsed_endpoint.netloc or parsed_endpoint.username or parsed_endpoint.password:
+            raise ValueError("R2 endpoint must be a valid HTTPS URL.")
         self.bucket_name = bucket_name
         self.prefix = _validate_key(prefix.strip("/"), allow_empty=True)
         self.client = client or boto3.client(
