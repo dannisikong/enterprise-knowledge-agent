@@ -49,6 +49,8 @@ def migrate_local_files(connection, source_dir: str | Path, storage: ObjectStora
         document_id = str(row["id"])
         source_key = _document_key(document_id, str(row["filename"] or ""))
         target_key = source_key
+        source_size = None
+        source_sha256 = None
         try:
             source_path = _safe_source_path(root, source_key)
             if not source_path.is_file():
@@ -109,7 +111,18 @@ def migrate_local_files(connection, source_dir: str | Path, storage: ObjectStora
             result["verified"] += 1
         except Exception as error:
             # Store a safe category only; provider messages may contain sensitive details.
-            manifest.add_error("object_migration", f"Migration failed for document {document_id}.")
+            try:
+                manifest.record_object(
+                    object_id=document_id,
+                    source_key=source_key,
+                    target_key=target_key,
+                    size=source_size,
+                    sha256=source_sha256,
+                    status="failed",
+                    error="Object migration operation failed.",
+                )
+            except Exception:
+                manifest.add_error("object_migration", f"Could not persist migration failure for document {document_id}.")
             result["failed"] += 1
             result["failures"].append({"document_id": document_id, "reason": "migration_error"})
             logger.warning("Object migration failed for document %s (%s)", document_id, type(error).__name__)
