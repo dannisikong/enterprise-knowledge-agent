@@ -562,26 +562,37 @@ def cleanup_session_documents(session_ids: list[str]) -> int:
     if not session_ids:
         return 0
     initialize_storage()
-    deleted = 0
     with _connect() as connection:
-        for session_id in session_ids:
-            rows = connection.execute(
+        document_ids = [
+            row["id"]
+            for session_id in session_ids
+            for row in connection.execute(
                 "SELECT id FROM documents WHERE session_id = ?", (session_id,)
             ).fetchall()
-            for row in rows:
-                document_id = row["id"]
-                storage = get_object_storage()
-                try:
-                    for object_key in storage.list(f"{document_id}."):
-                        try:
-                            storage.delete(object_key)
-                        except Exception:
-                            logger.warning("Could not remove expired document object %s", document_id)
-                except Exception:
-                    logger.warning("Could not list expired document objects for %s", document_id)
-                connection.execute("DELETE FROM document_chunks WHERE document_id = ?", (document_id,))
-                connection.execute("DELETE FROM documents WHERE id = ?", (document_id,))
-                deleted += 1
+        ]
+
+    # Never hold a database transaction/connection while waiting on remote R2.
+    storage = None
+    try:
+        storage = get_object_storage()
+    except Exception:
+        logger.warning("Object storage is unavailable during expired-session cleanup")
+
+    deleted = 0
+    for document_id in document_ids:
+        if storage is not None:
+            try:
+                for object_key in storage.list(f"{document_id}."):
+                    try:
+                        storage.delete(object_key)
+                    except Exception:
+                        logger.warning("Could not remove expired document object %s", document_id)
+            except Exception:
+                logger.warning("Could not list expired document objects for %s", document_id)
+        with _connect() as connection:
+            connection.execute("DELETE FROM document_chunks WHERE document_id = ?", (document_id,))
+            connection.execute("DELETE FROM documents WHERE id = ?", (document_id,))
+        deleted += 1
     return deleted
 
 
@@ -597,6 +608,8 @@ def _safe_zip_member_error(error: Exception) -> str:
         return "File data is corrupted or incomplete."
     if isinstance(error, ValueError):
         return str(error)[:200]
+    if isinstance(error, ObjectStorageError):
+        return "Object storage is temporarily unavailable. Please retry."
     if isinstance(error, OSError):
         return "File could not be read or stored."
     return "File could not be processed due to an unexpected error."
