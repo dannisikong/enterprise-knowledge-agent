@@ -155,3 +155,25 @@
 ### 下一步
 - 阶段 C5：H5 适配与自动化测试，重点检查管理员后台在窄屏下的导航、列表、详情和关键交互。
 - C 阶段完成后，再结合部署授权与持久化方案安排线上验收；不得默认部署。
+
+
+## 2026-12-01 — 阶段 C5 H5 适配与自动化测试合并完成（PR #26）
+
+### 交付内容
+- PR #26：管理员后台 H5 适配与自动化测试，已由用户确认合并至 main。
+- 管理后台导航增加语义化导航标签和当前页面状态；移动端侧栏调整为适合触控的双列导航，退出登录入口在窄屏下保持可见。
+- 优化移动端主内容区、安全区间距、Dashboard 操作区、Trace 筛选/分页及详情布局，并补充极窄屏样式。
+- 引入 Vitest、jsdom 和 Testing Library，新增管理员后台组件测试，覆盖导航/退出入口、Dashboard 指标与时间范围切换、Trace 列表进入诊断详情。
+- 将前端组件测试纳入 GitHub Actions CI。
+
+### PR 与验证
+- PR #26：[`feat(admin): improve mobile admin experience and tests`](https://github.com/dannisikong/enterprise-knowledge-agent/pull/26)，分支 `feat/admin-mobile-c5`。
+- 最新 GitHub Actions run 46559530392：Backend tests、Frontend tests、Frontend typecheck 和 build 全部 success。
+- 用户于 2026-12-01 确认 PR #26 已合并。
+- Merge commit：`e667c96e26a5824239e20e17f1818ae62ef00b77`。
+- 未部署，未修改 Render 环境变量或线上配置。
+
+### 阶段 C 结论
+- C1–C5 均已完成并合并；管理员后台代码具备登录、Dashboard、Trace 列表与诊断详情、H5 适配和基础自动化测试。
+- 代码合并不代表线上可用；当前 Render 环境尚未部署这批管理员后台改动。
+- 阶段 C 结束。下一步优先梳理部署/线上验收与持久化方案的依赖关系；任何 Render 部署、环境变量或付费资源变更均需用户另行明确授权。
