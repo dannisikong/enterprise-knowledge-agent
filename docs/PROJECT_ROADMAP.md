@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：持久化存储方案与实施 | 待开始 | Render Free 的 `/tmp/knowledge-data` 为临时存储，重启/替换实例可能丢数据 |
-| P0 | E：PR #15–#26 线上部署与验收 | 待验收 | PR #15–#26 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：持久化存储方案与实施 | 进行中（D1 已合并） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；D1 抽象层已合并，后续按 D2–D7 推进 |
+| P0 | E：PR #15–#27 线上部署与验收 | 待验收 | PR #15–#27 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 评估结果补齐与对比 | 进行中 | Keyword 结果已记录；Vector/Hybrid 完整结果需补齐 |
 | P1 | 答案质量评估集与忠实度评估 | 待开始 | 补充答案正确性、证据支持度、引用有效性等指标 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -61,17 +61,49 @@
 
 **目标**：消除对 Render Free 临时文件系统的持久化依赖。
 
-待办：
-- [ ] 评估可用的持久化数据库与对象存储方案及成本/免费额度。
-- [ ] 明确 SQLite/数据库迁移策略及上传原文件存储策略。
-- [ ] 设计备份、恢复、保留周期和恢复演练。
-- [ ] 确保文档、chunks/vectors、会话、Trace、反馈、审计记录的数据关系完整。
-- [ ] 验证重启、重新部署和实例替换后的数据完整性。
-- [ ] 在实施前评估 Render 当前套餐限制；任何付费资源或线上变更先征求用户确认。
+**已确认方案**：
+- Neon PostgreSQL 作为结构化数据主库；Cloudflare R2 保存原始文件。
+- 纳入独立备份和恢复机制；不能只依赖 Neon 自身快照。
+- 第一阶段继续以 JSON 序列化保存向量，暂不引入 pgvector；Embedding 继续使用 DashScope text-embedding-v1。
+- 保留本地 SQLite 和本地文件存储实现，供本地开发与自动化测试使用；继续使用现有 Render 前后端服务，不新增部署服务。
+- 云资源创建、付费服务、环境变量设置、数据迁移和部署均须另行取得用户明确授权。
+
+**PR 计划与状态**：
+
+| 子阶段 | 分支 | 内容 | 状态 |
+|---|---|---|---|
+| D1 | `feat/storage-abstraction-d1` | 统一 SQLite 连接入口；定义 ObjectStorage Protocol 和 LocalObjectStorage；文档处理改为基于 bytes | 已完成（PR #27 已合并；尚未部署） |
+| D2 | `feat/postgres-adapter-d2` | SQLAlchemy 2.x、psycopg 3、连接池、PostgreSQL 适配、SQLite/PostgreSQL 双库测试 | 待开始 |
+| D3 | `feat/postgres-migrations-d3` | Alembic schema migration、SQLite 导出/导入、数据完整性校验 | 待开始 |
+| D4 | `feat/r2-object-storage-d4` | R2 S3-compatible 实现、对象权限隔离、失败补偿与文件迁移支持 | 待开始 |
+| D5 | `feat/storage-migration-tooling-d5` | SQLite/R2 数据迁移工具、manifest、checksum、幂等与失败恢复 | 待开始 |
+| D6 | `feat/backup-recovery-d6` | PostgreSQL 与对象文件独立备份、加密、保留策略、校验和恢复演练 | 待开始 |
+| D7 | `feat/storage-cutover-d7` | 生产切换手册、环境变量说明、健康检查、回滚与故障手册；仅准备，不自动部署 | 待开始 |
+
+**备份与恢复目标（初始值，需通过演练验证）**：
+- RPO 24 小时，RTO 4 小时。
+- 每日数据库备份；每日对象清单/增量核对与 checksum 校验。
+- 建议保留每日 7 份、每周 4 份、每月 3 份。
+- 至少一个加密备份副本放在 Cloudflare 之外或用户控制的离线存储；同账号第二个 R2 bucket 不视为跨供应商备份。
+- 每月进行恢复演练。
+
+**当前 D1 边界**：
+- 已有统一 SQLite 连接工厂，现有 sqlite3 行为保持兼容。
+- 已有 ObjectStorage Protocol（put/get/delete/list）和 LocalObjectStorage，文档上传、解析、删除及过期会话清理已走存储抽象。
+- D1 未引入 SQLAlchemy、PostgreSQL、Alembic、R2 SDK 或云资源；尚未迁移生产数据，也未部署。
+
+**待办**：
+- [x] 确定 Neon PostgreSQL + Cloudflare R2 方案及备份/恢复设计方向。
+- [x] 建立数据库连接与对象存储抽象（D1）。
+- [ ] 完成 PostgreSQL 适配和双数据库测试（D2）。
+- [ ] 完成 schema/data migration（D3）。
+- [ ] 完成 R2 对象存储适配（D4）。
+- [ ] 完成迁移工具、独立备份与恢复机制（D5–D6）。
+- [ ] 完成切换与回滚准备，并在另行授权后执行生产迁移（D7）。
 
 ## 阶段 E：部署与线上验收
 
-PR #15–#20 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
+PR #15–#27 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
 
 待办：
 - [ ] 确认目标部署版本与 PR #15–#20 对应的 main 代码。
@@ -129,6 +161,7 @@ PR #15–#20 已合并，但线上部署/验收尚未得到确认。未经用户
 | ZIP 批量上传与文档管理 | PR #11–#12 |
 | Trace、反馈与管理员监控 API | PR #13–#15 |
 | 管理员监控后台登录、Dashboard、Trace 列表、诊断详情、H5 适配与自动化测试 | PR #22–#26 |
+| 数据库/对象存储抽象（D1） | PR #27 |
 | 模型容错、Embedding 解耦、索引恢复、ZIP 部分失败、Trace 诊断 | PR #16–#20 |
 
 ## 维护规则
