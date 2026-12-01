@@ -7,7 +7,6 @@ from sqlalchemy import (
     Index,
     Integer,
     BigInteger,
-    Identity,
     MetaData,
     Float,
     String,
@@ -67,7 +66,6 @@ Index("idx_conversations_session_updated", conversations.c.session_id, conversat
 messages = Table(
     "messages", metadata,
     Column("id", String, primary_key=True),
-    Column("sequence_id", BigInteger, Identity(), unique=True),
     Column("conversation_id", String, nullable=False),
     Column("role", String, nullable=False),
     Column("content", Text, nullable=False),
