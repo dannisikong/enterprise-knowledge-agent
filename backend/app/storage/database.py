@@ -178,6 +178,7 @@ class _PostgresConnection:
             return _RowsResult([{"name": column["name"]} for column in columns])
 
         sql = re.sub(r"\browid\b", "sequence_id", statement, flags=re.I)
+        sql = re.sub(r"(SELECT\s+)sequence_id(?=\s*(?:,|FROM))", r"\1sequence_id AS rowid", sql, flags=re.I)
         sql = re.sub(r"INSERT\s+OR\s+REPLACE\s+INTO", "INSERT INTO", sql, flags=re.I)
         sql = re.sub(r"INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT", "BIGSERIAL PRIMARY KEY", sql, flags=re.I)
         if re.search(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+messages\b", sql, re.I):
