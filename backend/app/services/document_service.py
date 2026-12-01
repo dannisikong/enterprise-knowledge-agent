@@ -16,6 +16,8 @@ from fastapi import UploadFile
 from starlette.datastructures import Headers
 from pypdf import PdfReader
 
+from app.storage.database import connect_sqlite
+from app.storage.object_storage import LocalObjectStorage, ObjectStorage
 from app.services.chunking import split_text
 from app.services.embedding_service import create_embeddings, embeddings_configured
 from app.services.retrieval import keyword_score, reciprocal_rank_fusion
@@ -35,10 +37,7 @@ ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
 
 def _connect() -> sqlite3.Connection:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DB_PATH)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return connect_sqlite(DB_PATH)
 
 
 def initialize_storage() -> None:
@@ -92,9 +91,9 @@ def initialize_storage() -> None:
         """)
 
 
-def _validate_docx_archive(path: Path) -> None:
+def _validate_docx_archive(content: bytes) -> None:
     try:
-        with zipfile.ZipFile(path) as archive:
+        with zipfile.ZipFile(BytesIO(content)) as archive:
             entries = archive.infolist()
             if len(entries) > MAX_DOCX_ENTRIES:
                 raise ValueError("DOCX contains too many archive entries.")
@@ -114,23 +113,28 @@ def _validate_docx_archive(path: Path) -> None:
         raise ValueError("Invalid DOCX archive.") from error
 
 
-def _extract_text(path: Path, extension: str) -> str:
+def _extract_text(content: bytes, extension: str) -> str:
     if extension == ".pdf":
-        reader = PdfReader(str(path))
+        reader = PdfReader(BytesIO(content))
         if reader.is_encrypted:
             raise ValueError("Encrypted PDF files are not supported.")
         if len(reader.pages) > MAX_PDF_PAGES:
             raise ValueError(f"PDF exceeds the {MAX_PDF_PAGES}-page processing limit.")
         return "\n".join(page.extract_text() or "" for page in reader.pages)
     if extension == ".docx":
-        _validate_docx_archive(path)
-        document = DocxDocument(str(path))
+        _validate_docx_archive(content)
+        document = DocxDocument(BytesIO(content))
         paragraphs = [paragraph.text for paragraph in document.paragraphs]
         for table in document.tables:
             for row in table.rows:
                 paragraphs.append(" | ".join(cell.text for cell in row.cells))
         return "\n".join(paragraphs)
-    return path.read_text(encoding="utf-8", errors="replace")
+    return content.decode("utf-8", errors="replace")
+
+
+def get_object_storage() -> ObjectStorage:
+    """Return the configured object adapter (local filesystem in D1)."""
+    return LocalObjectStorage(UPLOAD_DIR)
 
 
 def _clean_text(value: str) -> str:
@@ -156,11 +160,11 @@ async def upload_document(file: UploadFile, session_id: str) -> dict:
         raise ValueError("File is too large. Maximum size is 10 MB.")
 
     document_id = str(uuid4())
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    stored_path = UPLOAD_DIR / f"{document_id}{extension}"
+    storage = get_object_storage()
+    storage_key = f"{document_id}{extension}"
     try:
-        stored_path.write_bytes(content)
-        extracted_text = _clean_text(_extract_text(stored_path, extension))
+        storage.put(storage_key, content)
+        extracted_text = _clean_text(_extract_text(content, extension))
         if not extracted_text:
             raise ValueError("No readable text found in this document.")
         if len(extracted_text) > MAX_EXTRACTED_TEXT_CHARS:
@@ -223,7 +227,7 @@ async def upload_document(file: UploadFile, session_id: str) -> dict:
             "created_at": created_at,
         }
     except Exception:
-        stored_path.unlink(missing_ok=True)
+        storage.delete(storage_key)
         raise
 
 
@@ -332,9 +336,10 @@ def delete_document(document_id: str, session_id: str) -> bool:
             "DELETE FROM documents WHERE id = ? AND session_id = ?",
             (document_id, session_id),
         )
-    for stored_path in UPLOAD_DIR.glob(f"{document_id}.*"):
+    storage = get_object_storage()
+    for object_key in storage.list(f"{document_id}."):
         try:
-            stored_path.unlink(missing_ok=True)
+            storage.delete(object_key)
         except OSError:
             pass
     return True
@@ -548,8 +553,9 @@ def cleanup_session_documents(session_ids: list[str]) -> int:
             ).fetchall()
             for row in rows:
                 document_id = row["id"]
-                for stored_path in UPLOAD_DIR.glob(f"{document_id}.*"):
-                    stored_path.unlink(missing_ok=True)
+                storage = get_object_storage()
+                for object_key in storage.list(f"{document_id}."):
+                    storage.delete(object_key)
                 connection.execute("DELETE FROM document_chunks WHERE document_id = ?", (document_id,))
                 connection.execute("DELETE FROM documents WHERE id = ?", (document_id,))
                 deleted += 1
