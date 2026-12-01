@@ -200,3 +200,24 @@
 - 下一步 D2：引入 SQLAlchemy 2.x 与 psycopg 3，完成 PostgreSQL 适配、连接池/事务行为及 SQLite/PostgreSQL 双数据库测试。
 - 继续保留本地 SQLite 与 LocalObjectStorage；D2 不创建云资源、不执行生产迁移或部署。
 - D2 开发前先提交详细实施计划与分支/PR范围，等待用户确认。
+
+
+## 2026-12-01 — 阶段 D2 PostgreSQL 引擎适配基础合并（PR #28）
+
+### 交付内容
+- PR #28：[`feat(storage): add SQLAlchemy PostgreSQL engine adapter (D2)`](https://github.com/dannisikong/enterprise-knowledge-agent/pull/28)，已由用户确认合并至 `main`。
+- 分支：`feat/postgres-adapter-d2`；Head SHA：`7acb25e662bf7fb96c50f4732f42281be487d07b`。
+- Squash merge commit：`f7bce72520dda183ceb0728b36056074c210d649`。
+- 引入 SQLAlchemy 2.x 与 psycopg 3；新增 `DATABASE_URL` 读取及 `postgres://` / `postgresql://` 驱动规范化。
+- 新增 SQLite/PostgreSQL SQLAlchemy Engine 创建入口；PostgreSQL 配置连接池、pool pre-ping、连接超时；SQLite 继续沿用原有 sqlite3 连接 API，并提供 SQLAlchemy 连接事务边界。
+- 新增连接层测试，覆盖本地 SQLite 默认配置、命名行行为、事务回滚、外键约束、PostgreSQL 驱动/连接池配置和不支持的数据库类型。
+
+### CI 与边界
+- GitHub Actions run #135（ID `46594205853`）：Backend tests、Frontend tests、Frontend build 全部 success。
+- 本 PR 仅建立 PostgreSQL 引擎与连接层基础；现有业务服务仍使用 legacy sqlite3 API，并包含 SQLite 专属 SQL，尚未完成业务查询跨数据库兼容，也未连接真实 PostgreSQL/Neon 做端到端联调。
+- 用户于 2026-12-01 明确确认合并；Squash merge 已成功。
+- 未创建 Neon/R2 资源，未修改 Render 环境变量，未迁移生产数据，未部署。
+
+### 下一步
+- D2 后续工作：完成业务服务的跨数据库 SQL/事务适配，并在独立 PostgreSQL 测试实例上验证；只有测试通过后，才能宣称应用具备完整 PostgreSQL 兼容性。
+- D3 再实施 Alembic schema migration 与 SQLite 数据导入/完整性校验。所有云资源、生产迁移、环境变量和部署仍需另行授权。

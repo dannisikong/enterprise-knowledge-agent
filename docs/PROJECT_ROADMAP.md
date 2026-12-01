@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：持久化存储方案与实施 | 进行中（D1 已合并） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；D1 抽象层已合并，后续按 D2–D7 推进 |
-| P0 | E：PR #15–#27 线上部署与验收 | 待验收 | PR #15–#27 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：持久化存储方案与实施 | 进行中（D1 已合并；D2 连接层已合并） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；D1 抽象层与 D2 数据库引擎基础已合并，后续按 D3–D7 推进 |
+| P0 | E：PR #15–#28 线上部署与验收 | 待验收 | PR #15–#28 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 评估结果补齐与对比 | 进行中 | Keyword 结果已记录；Vector/Hybrid 完整结果需补齐 |
 | P1 | 答案质量评估集与忠实度评估 | 待开始 | 补充答案正确性、证据支持度、引用有效性等指标 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -73,7 +73,7 @@
 | 子阶段 | 分支 | 内容 | 状态 |
 |---|---|---|---|
 | D1 | `feat/storage-abstraction-d1` | 统一 SQLite 连接入口；定义 ObjectStorage Protocol 和 LocalObjectStorage；文档处理改为基于 bytes | 已完成（PR #27 已合并；尚未部署） |
-| D2 | `feat/postgres-adapter-d2` | SQLAlchemy 2.x、psycopg 3、连接池、PostgreSQL 适配、SQLite/PostgreSQL 双库测试 | 待开始 |
+| D2 | `feat/postgres-adapter-d2` | SQLAlchemy 2.x、psycopg 3、连接池、PostgreSQL 引擎配置、SQLite/PostgreSQL 连接层测试 | 已完成（PR #28 已合并；业务 SQL 兼容及真实 PostgreSQL 联调仍待后续完成） |
 | D3 | `feat/postgres-migrations-d3` | Alembic schema migration、SQLite 导出/导入、数据完整性校验 | 待开始 |
 | D4 | `feat/r2-object-storage-d4` | R2 S3-compatible 实现、对象权限隔离、失败补偿与文件迁移支持 | 待开始 |
 | D5 | `feat/storage-migration-tooling-d5` | SQLite/R2 数据迁移工具、manifest、checksum、幂等与失败恢复 | 待开始 |
@@ -87,15 +87,17 @@
 - 至少一个加密备份副本放在 Cloudflare 之外或用户控制的离线存储；同账号第二个 R2 bucket 不视为跨供应商备份。
 - 每月进行恢复演练。
 
-**当前 D1 边界**：
+**当前 D1/D2 边界**：
 - 已有统一 SQLite 连接工厂，现有 sqlite3 行为保持兼容。
 - 已有 ObjectStorage Protocol（put/get/delete/list）和 LocalObjectStorage，文档上传、解析、删除及过期会话清理已走存储抽象。
-- D1 未引入 SQLAlchemy、PostgreSQL、Alembic、R2 SDK 或云资源；尚未迁移生产数据，也未部署。
+- D2 已引入 SQLAlchemy 2.x、psycopg 3、DATABASE_URL 解析、PostgreSQL 连接池与 pre-ping；保留原有 sqlite3 服务接口。
+- D2 当前只完成引擎/连接层基础，现有业务服务仍包含 SQLite 专属 SQL，尚不能将生产业务直接切换到 PostgreSQL；需在后续阶段完成查询/事务适配并用真实 PostgreSQL 验证。
+- D1/D2 均未创建 Neon/R2 资源、迁移生产数据、修改 Render 配置或部署。
 
 **待办**：
 - [x] 确定 Neon PostgreSQL + Cloudflare R2 方案及备份/恢复设计方向。
 - [x] 建立数据库连接与对象存储抽象（D1）。
-- [ ] 完成 PostgreSQL 适配和双数据库测试（D2）。
+- [x] 建立 SQLAlchemy/psycopg PostgreSQL 引擎适配与连接层测试（D2 PR #28）；[ ] 完成业务 SQL 跨数据库兼容及真实 PostgreSQL 集成验证。
 - [ ] 完成 schema/data migration（D3）。
 - [ ] 完成 R2 对象存储适配（D4）。
 - [ ] 完成迁移工具、独立备份与恢复机制（D5–D6）。
