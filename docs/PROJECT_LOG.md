@@ -177,3 +177,26 @@
 - C1–C5 均已完成并合并；管理员后台代码具备登录、Dashboard、Trace 列表与诊断详情、H5 适配和基础自动化测试。
 - 代码合并不代表线上可用；当前 Render 环境尚未部署这批管理员后台改动。
 - 阶段 C 结束。下一步优先梳理部署/线上验收与持久化方案的依赖关系；任何 Render 部署、环境变量或付费资源变更均需用户另行明确授权。
+
+
+## 2026-12-01 — 阶段 D1 存储抽象合并完成（PR #27）
+
+### 交付内容
+- PR #27：[`feat(storage): introduce database and object storage abstractions (D1)`](https://github.com/dannisikong/enterprise-knowledge-agent/pull/27)，已合并至 `main`。
+- Merge commit：`c52af3b0e3d922fb7c411514657d2a69df44b912`。
+- 新增统一 SQLite 连接工厂 `connect_sqlite`，保留现有 sqlite3 行为、`sqlite3.Row` 和本地数据目录兼容。
+- 新增 `ObjectStorage` Protocol（`put/get/delete/list`）及 `LocalObjectStorage` 本地实现，包含 key 路径遍历防护。
+- 文档上传、读取/解析、删除和过期 Session 清理改为通过对象存储抽象；PDF/DOCX 解析改为从 bytes 读取。
+- Session、Conversation、管理员认证、Observability 和 Document 等服务统一使用数据库连接入口。
+- 新增存储适配器测试。
+
+### CI 与部署边界
+- PR #27 GitHub Actions run 46588046622：Backend tests、Frontend tests、Frontend build 全部 success。
+- 用户于 2026-12-01 确认 PR #27 已合并。
+- 本次仅完成 D1 代码合并；没有创建 Neon/R2 资源，没有修改 Render 环境变量，没有迁移线上数据，也没有部署。
+
+### 当前阶段与下一步
+- 阶段 D1 已完成；D2–D7 尚未开始。
+- 下一步 D2：引入 SQLAlchemy 2.x 与 psycopg 3，完成 PostgreSQL 适配、连接池/事务行为及 SQLite/PostgreSQL 双数据库测试。
+- 继续保留本地 SQLite 与 LocalObjectStorage；D2 不创建云资源、不执行生产迁移或部署。
+- D2 开发前先提交详细实施计划与分支/PR范围，等待用户确认。
