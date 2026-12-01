@@ -273,3 +273,31 @@
 ### 下一步
 - D3 已完成。下一阶段 D4：实现 Cloudflare R2 S3-compatible 对象存储适配，保留 LocalObjectStorage，覆盖私有对象、随机安全 key、读写删除、权限隔离和失败补偿测试。
 - D4 仍仅做代码与 CI；不创建 R2 bucket、不创建付费资源、不迁移线上文件、不修改 Render 配置、不部署。开始 D4 前先提交具体方案和分支/PR计划，等待用户确认。
+
+
+## 2026-12-01 — 阶段 D4 Cloudflare R2 对象存储适配合并完成（PR #31）
+
+### 交付内容
+- PR #31：[Cloudflare R2 object storage adapter](https://github.com/dannisikong/enterprise-knowledge-agent/pull/31)，已由用户确认并 Squash merge 至 `main`。
+- Merge commit：`bccfa412f30d98ddafe40cbd322bf2b882a08dae`。
+- 新增基于 boto3 的 `R2ObjectStorage`，适配 Cloudflare R2 的 S3-compatible API；保留 `LocalObjectStorage`，默认仍为本地存储，只有显式设置 `STORAGE_BACKEND=r2` 才启用 R2。
+- 支持上传、下载、删除、对象存在性检查和分页列举；支持可选 key prefix，校验 HTTPS endpoint、对象 Key 路径安全与长度。
+- 使用随机文档 ID 和扩展名生成对象 Key，不以用户原始文件名作为对象路径；不设置公开 ACL、不创建 Bucket、不生成公开 URL。
+- 对 SDK/provider 错误进行安全封装；对象存储上传失败映射为可重试的安全 503；上传失败补偿为 best-effort，不覆盖原始异常。
+- 逻辑删除和过期 Session 清理在 R2 暂时不可用时仍可继续，不在等待远端对象存储期间持有数据库连接/事务；遗留对象核对与清理交由 D5。
+- 新增 fake S3 client 测试，覆盖对象读写删除、分页、缺失对象、provider 错误、安全 Key、配置选择、HTTPS 校验、Session 隔离及清理故障；新增 `docs/R2_OBJECT_STORAGE.md` 配置与安全说明。
+
+### CI 验证
+- GitHub Actions run [46610289242](https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/46610289242)：Backend tests 152 passed / 2 skipped；PostgreSQL 16 integration tests 2 passed；Frontend tests、typecheck/build 全部成功。
+- CI 使用 fake S3 client，不访问真实 Cloudflare R2。
+
+### 边界与风险
+- PR #31 已合并；Squash merge commit：`bccfa412f30d98ddafe40cbd322bf2b882a08dae`。
+- 尚未创建 R2 Bucket 或 API Token，未连接真实 R2，未迁移现有线上文件。
+- 未修改 Render 环境变量、未创建付费资源、未部署。
+- 生产启用 R2 前仍需用户另行授权并配置受保护的环境变量；当前本地/线上默认存储行为不变。
+- 对象孤儿清单、源文件迁移、manifest/checksum、幂等迁移与失败恢复仍属于 D5。
+
+### 下一步
+- D4 已完成。下一阶段 D5：实现 SQLite 关系数据与 R2 对象文件迁移工具，设计 manifest、SHA-256 校验、幂等执行、失败续跑/回滚和迁移后对账。
+- D5 开发前先提交详细实施方案和分支/PR计划，等待用户确认；不创建云资源、不执行线上迁移、不修改 Render 配置、不部署。
