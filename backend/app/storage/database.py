@@ -19,7 +19,6 @@ def default_database_path() -> Path:
 
 
 def get_database_url() -> str:
-    """Return DATABASE_URL, defaulting to the existing local SQLite database."""
     configured = os.getenv("DATABASE_URL", "").strip()
     if not configured:
         path = default_database_path().resolve()
@@ -81,20 +80,16 @@ def _cached_engine(url: str) -> Engine:
 
 
 def create_database_engine(database_url: str | None = None) -> Engine:
-    """Create a SQLAlchemy 2.x engine for SQLite or PostgreSQL."""
     return _create_database_engine(database_url or get_database_url())
 
 
 @contextmanager
 def connect_database(engine: Engine) -> Iterator:
-    """Yield a SQLAlchemy connection inside a transaction."""
     with engine.begin() as connection:
         yield connection
 
 
 class _CompatRow(dict):
-    """Mapping row with sqlite3.Row-compatible integer indexing."""
-
     def __init__(self, mapping):
         super().__init__(mapping)
         self._values = tuple(mapping.values())
@@ -123,9 +118,6 @@ class _RowsResult:
         self._rows = rows
         self.rowcount = len(rows)
 
-    def mappings(self):
-        return self
-
     def fetchone(self):
         return _CompatRow(self._rows.pop(0)) if self._rows else None
 
@@ -136,8 +128,8 @@ class _RowsResult:
 
 def _bind_qmark_parameters(sql: str, parameters) -> tuple[str, dict]:
     values = list(parameters or [])
-    pieces: list[str] = []
-    bindings: dict = {}
+    pieces = []
+    bindings = {}
     index = 0
     quote = None
     i = 0
@@ -181,12 +173,9 @@ class _PostgresConnection:
             columns = inspect(self._connection).get_columns(pragma.group(1))
             return _RowsResult([{"name": column["name"]} for column in columns])
 
-        sql = re.sub(
-            r"INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT",
-            "BIGSERIAL PRIMARY KEY",
-            statement,
-            flags=re.I,
-        )
+        sql = re.sub(r"\browid\b", "sequence_id", statement, flags=re.I)
+        sql = re.sub(r"INSERT\s+OR\s+REPLACE\s+INTO", "INSERT INTO", sql, flags=re.I)
+        sql = re.sub(r"INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT", "BIGSERIAL PRIMARY KEY", sql, flags=re.I)
         if re.search(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+messages\b", sql, re.I):
             sql = re.sub(
                 r"(id\s+TEXT\s+PRIMARY\s+KEY\s*,)",
@@ -195,27 +184,13 @@ class _PostgresConnection:
                 count=1,
                 flags=re.I,
             )
-        sql = re.sub(
-            r"MAX\(([^,()]+),\s*([^()]+)\)",
-            r"GREATEST(\1, \2)",
-            sql,
-            flags=re.I,
-        )
+        sql = re.sub(r"MAX\(([^,()]+),\s*([^()]+)\)", r"GREATEST(\1, \2)", sql, flags=re.I)
         converted, bindings = _bind_qmark_parameters(sql, parameters)
         return _CompatResult(self._connection.execute(text(converted), bindings))
 
 
 @contextmanager
-def connect_database_compat(
-    database_path: str | Path | None = None,
-    *,
-    busy_timeout_ms: int = 10_000,
-):
-    """Preserve legacy sqlite3 service semantics while enabling PostgreSQL.
-
-    PostgreSQL is accessed through SQLAlchemy 2.x and psycopg 3. Positional
-    qmark parameters and mapping-style rows are adapted for existing services.
-    """
+def connect_database_compat(database_path: str | Path | None = None, *, busy_timeout_ms: int = 10_000):
     url = get_database_url()
     parsed = make_url(url)
     if parsed.get_backend_name() == "sqlite":
@@ -232,9 +207,7 @@ def connect_database_compat(
         finally:
             connection.close()
         return
-
-    engine = _cached_engine(url)
-    with engine.begin() as connection:
+    with _cached_engine(url).begin() as connection:
         yield _PostgresConnection(connection)
 
 
@@ -249,13 +222,7 @@ def get_table_columns(connection, table_name: str) -> set[str]:
     return {row["name"] for row in rows}
 
 
-def connect_sqlite(
-    database_path: str | Path | None = None,
-    *,
-    timeout: float = 10,
-    busy_timeout_ms: int = 10_000,
-) -> sqlite3.Connection:
-    """Open the legacy SQLite connection with sqlite3 execute/row semantics."""
+def connect_sqlite(database_path: str | Path | None = None, *, timeout: float = 10, busy_timeout_ms: int = 10_000) -> sqlite3.Connection:
     path = Path(database_path) if database_path is not None else default_database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=timeout)
