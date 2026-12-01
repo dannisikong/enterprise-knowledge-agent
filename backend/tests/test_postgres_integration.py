@@ -20,6 +20,85 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+from pathlib import Path
+
+from sqlalchemy import create_engine, inspect, text
+
+from app.storage.schema import metadata
+from app.storage.sqlite_migration import export_sqlite_database, import_bundle
+
+
+def test_sqlite_bundle_imports_into_postgresql(tmp_path):
+    target_url = os.getenv("DATABASE_URL", "")
+    schema_engine = create_engine(target_url)
+    try:
+        inspector = inspect(schema_engine)
+        message_columns = {column["name"]: column for column in inspector.get_columns("messages")}
+        assert "sequence_id" in message_columns
+        assert message_columns["sequence_id"].get("identity") is not None
+        assert any(
+            "sequence_id" in constraint.get("column_names", [])
+            for constraint in inspector.get_unique_constraints("messages")
+        )
+    finally:
+        schema_engine.dispose()
+    source_path = tmp_path / "sqlite-source.db"
+    bundle_path = tmp_path / "sqlite-export"
+    source_engine = create_engine(f"sqlite:///{source_path.as_posix()}")
+    try:
+        metadata.create_all(source_engine)
+        with source_engine.begin() as connection:
+            connection.execute(metadata.tables["sessions"].insert(), {
+                "id": "migration-session", "token_hash": "migration-token-hash",
+                "created_at": "2026-01-01T00:00:00+00:00",
+                "last_seen_at": "2026-01-01T00:00:00+00:00",
+                "expires_at": "2030-01-01T00:00:00+00:00",
+            })
+            connection.execute(metadata.tables["documents"].insert(), {
+                "id": "migration-document", "filename": "migration.txt",
+                "content_type": "text/plain", "size": 4, "status": "ready",
+                "extracted_text": "data", "created_at": "2026-01-01T00:00:00+00:00",
+                "session_id": "migration-session", "embedding_status": "pending",
+                "embedding_error": None,
+            })
+            connection.execute(metadata.tables["document_chunks"].insert(), {
+                "id": "migration-chunk", "document_id": "migration-document",
+                "chunk_index": 0, "content": "data", "embedding": None,
+                "created_at": "2026-01-01T00:00:00+00:00",
+            })
+            connection.execute(metadata.tables["conversations"].insert(), {
+                "id": "migration-conversation", "session_id": "migration-session",
+                "title": "Migration", "created_at": "2026-01-01T00:00:00+00:00",
+                "updated_at": "2026-01-01T00:00:00+00:00",
+            })
+            connection.execute(metadata.tables["messages"].insert(), {
+                "id": "migration-message", "conversation_id": "migration-conversation",
+                "role": "user", "content": "verify import", "sources_json": "[]",
+                "created_at": "2026-01-01T00:00:00+00:00",
+            })
+
+        export_sqlite_database(source_path, bundle_path)
+        result = import_bundle(bundle_path, target_url)
+        repeated = import_bundle(bundle_path, target_url)
+        assert result["verified"] is True
+        assert repeated["verified"] is True
+        assert repeated["tables"]["document_chunks"]["target_rows"] == 1
+
+        target_engine = create_engine(target_url)
+        try:
+            with target_engine.connect() as connection:
+                assert connection.execute(text(
+                    "SELECT content FROM messages WHERE id='migration-message'"
+                )).scalar_one() == "verify import"
+                assert connection.execute(text(
+                    "SELECT COUNT(*) FROM document_chunks WHERE document_id='migration-document'"
+                )).scalar_one() == 1
+        finally:
+            target_engine.dispose()
+    finally:
+        source_engine.dispose()
+
+
 def test_core_services_work_against_postgresql(monkeypatch, tmp_path):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("ADMIN_PASSWORD", "integration-test-password-123")
