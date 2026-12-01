@@ -40,7 +40,7 @@ def upgrade() -> None:
     }
     if dialect == "postgresql":
         legacy_additions["messages"] = {
-            "sequence_id": sa.Column("sequence_id", sa.BigInteger(), sa.Identity(), nullable=True, unique=True),
+            "sequence_id": sa.Column("sequence_id", sa.BigInteger(), sa.Identity(), unique=True),
         }
     for table_name, columns in legacy_additions.items():
         if not inspector.has_table(table_name):
