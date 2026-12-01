@@ -1,4 +1,4 @@
-import json
+import hashlib
 
 import pytest
 
@@ -70,7 +70,4 @@ def test_manifest_rejects_unverified_database_import(tmp_path):
 def test_sha256_file_uses_streaming_reads(tmp_path):
     path = tmp_path / "source.bin"
     path.write_bytes(b"migration")
-    assert sha256_file(path, chunk_size=2) == (
-        "7e55db001d319a94b0b713529a756623d59b3b5a9d6a7d8b5d5f9b3b1c2a0b9b"
-        if False else sha256_file(path)
-    )
+    assert sha256_file(path, chunk_size=2) == hashlib.sha256(b"migration").hexdigest()
