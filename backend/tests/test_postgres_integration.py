@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(
 
 from pathlib import Path
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 
 from app.storage.schema import metadata
 from app.storage.sqlite_migration import export_sqlite_database, import_bundle
@@ -30,6 +30,18 @@ from app.storage.sqlite_migration import export_sqlite_database, import_bundle
 
 def test_sqlite_bundle_imports_into_postgresql(tmp_path):
     target_url = os.getenv("DATABASE_URL", "")
+    schema_engine = create_engine(target_url)
+    try:
+        inspector = inspect(schema_engine)
+        message_columns = {column["name"]: column for column in inspector.get_columns("messages")}
+        assert "sequence_id" in message_columns
+        assert message_columns["sequence_id"].get("identity") is not None
+        assert any(
+            "sequence_id" in constraint.get("column_names", [])
+            for constraint in inspector.get_unique_constraints("messages")
+        )
+    finally:
+        schema_engine.dispose()
     source_path = tmp_path / "sqlite-source.db"
     bundle_path = tmp_path / "sqlite-export"
     source_engine = create_engine(f"sqlite:///{source_path.as_posix()}")

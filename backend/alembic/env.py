@@ -16,6 +16,19 @@ if config.config_file_name is not None:
 target_metadata = metadata
 
 
+def include_object(object, name, type_, reflected, compare_to):
+    # sequence_id is a PostgreSQL-only generated ordering key. SQLite uses its
+    # native rowid, so it is intentionally absent from shared metadata.
+    if (
+        type_ == "column"
+        and name == "sequence_id"
+        and getattr(getattr(object, "table", None), "name", None) == "messages"
+        and reflected
+    ):
+        return False
+    return True
+
+
 def _database_url() -> str:
     return get_database_url()
 
@@ -47,6 +60,7 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
+            include_object=include_object,
             render_as_batch=connection.dialect.name == "sqlite",
         )
         with context.begin_transaction():

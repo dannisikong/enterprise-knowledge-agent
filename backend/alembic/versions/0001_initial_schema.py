@@ -49,6 +49,10 @@ def upgrade() -> None:
         for column_name, column in columns.items():
             if column_name not in existing:
                 op.add_column(table_name, column)
+                if table_name == "messages" and column_name == "sequence_id":
+                    op.create_unique_constraint(
+                        "uq_messages_sequence_id", "messages", ["sequence_id"]
+                    )
     # Existing tables may predate the index declarations in metadata.create_all.
     inspector = sa.inspect(bind)
     for table in metadata.sorted_tables:
