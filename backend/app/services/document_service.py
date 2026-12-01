@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from io import BytesIO
 import math
 import os
@@ -17,7 +18,7 @@ from starlette.datastructures import Headers
 from pypdf import PdfReader
 
 from app.storage.database import connect_database_compat
-from app.storage.object_storage import LocalObjectStorage, ObjectStorage
+from app.storage.object_storage import LocalObjectStorage, ObjectStorage, ObjectStorageError, R2ObjectStorage
 from app.services.chunking import split_text
 from app.services.embedding_service import create_embeddings, embeddings_configured
 from app.services.retrieval import keyword_score, reciprocal_rank_fusion
@@ -33,6 +34,7 @@ MAX_DOCX_UNCOMPRESSED_SIZE = 50 * 1024 * 1024
 MAX_DOCX_COMPRESSION_RATIO = 200
 MAX_EXTRACTED_TEXT_CHARS = 2_000_000
 MAX_CHUNKS_PER_DOCUMENT = 5_000
+logger = logging.getLogger(__name__)
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
 
@@ -133,8 +135,13 @@ def _extract_text(content: bytes, extension: str) -> str:
 
 
 def get_object_storage() -> ObjectStorage:
-    """Return the configured object adapter (local filesystem in D1)."""
-    return LocalObjectStorage(UPLOAD_DIR)
+    """Select local storage by default; R2 requires an explicit opt-in."""
+    backend = os.getenv("STORAGE_BACKEND", "local").strip().lower()
+    if backend == "local":
+        return LocalObjectStorage(UPLOAD_DIR)
+    if backend == "r2":
+        return R2ObjectStorage.from_environment()
+    raise RuntimeError("Unsupported STORAGE_BACKEND. Use 'local' or 'r2'.")
 
 
 def _clean_text(value: str) -> str:
@@ -227,7 +234,12 @@ async def upload_document(file: UploadFile, session_id: str) -> dict:
             "created_at": created_at,
         }
     except Exception:
-        storage.delete(storage_key)
+        # Best-effort compensation: a provider outage must not hide the original
+        # parse/database error. D5 reconciliation can identify any orphan object.
+        try:
+            storage.delete(storage_key)
+        except (ObjectStorageError, OSError):
+            logger.warning("Upload compensation could not remove object for document %s", document_id)
         raise
 
 
@@ -337,11 +349,16 @@ def delete_document(document_id: str, session_id: str) -> bool:
             (document_id, session_id),
         )
     storage = get_object_storage()
-    for object_key in storage.list(f"{document_id}."):
-        try:
-            storage.delete(object_key)
-        except OSError:
-            pass
+    try:
+        for object_key in storage.list(f"{document_id}."):
+            try:
+                storage.delete(object_key)
+            except Exception:
+                logger.warning("Could not remove object for deleted document %s", document_id)
+    except Exception:
+        # Metadata is already deleted. Leave provider-side orphans for D5
+        # reconciliation rather than failing the user's logical delete.
+        logger.warning("Could not list objects for deleted document %s", document_id)
     return True
 
 
@@ -545,20 +562,37 @@ def cleanup_session_documents(session_ids: list[str]) -> int:
     if not session_ids:
         return 0
     initialize_storage()
-    deleted = 0
     with _connect() as connection:
-        for session_id in session_ids:
-            rows = connection.execute(
+        document_ids = [
+            row["id"]
+            for session_id in session_ids
+            for row in connection.execute(
                 "SELECT id FROM documents WHERE session_id = ?", (session_id,)
             ).fetchall()
-            for row in rows:
-                document_id = row["id"]
-                storage = get_object_storage()
+        ]
+
+    # Never hold a database transaction/connection while waiting on remote R2.
+    storage = None
+    try:
+        storage = get_object_storage()
+    except Exception:
+        logger.warning("Object storage is unavailable during expired-session cleanup")
+
+    deleted = 0
+    for document_id in document_ids:
+        if storage is not None:
+            try:
                 for object_key in storage.list(f"{document_id}."):
-                    storage.delete(object_key)
-                connection.execute("DELETE FROM document_chunks WHERE document_id = ?", (document_id,))
-                connection.execute("DELETE FROM documents WHERE id = ?", (document_id,))
-                deleted += 1
+                    try:
+                        storage.delete(object_key)
+                    except Exception:
+                        logger.warning("Could not remove expired document object %s", document_id)
+            except Exception:
+                logger.warning("Could not list expired document objects for %s", document_id)
+        with _connect() as connection:
+            connection.execute("DELETE FROM document_chunks WHERE document_id = ?", (document_id,))
+            connection.execute("DELETE FROM documents WHERE id = ?", (document_id,))
+        deleted += 1
     return deleted
 
 
@@ -574,6 +608,8 @@ def _safe_zip_member_error(error: Exception) -> str:
         return "File data is corrupted or incomplete."
     if isinstance(error, ValueError):
         return str(error)[:200]
+    if isinstance(error, ObjectStorageError):
+        return "Object storage is temporarily unavailable. Please retry."
     if isinstance(error, OSError):
         return "File could not be read or stored."
     return "File could not be processed due to an unexpected error."

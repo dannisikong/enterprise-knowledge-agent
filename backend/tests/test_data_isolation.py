@@ -40,3 +40,22 @@ def test_legacy_documents_without_session_are_not_visible(tmp_path, monkeypatch)
         seed_document(connection, "legacy", None, "legacy.txt", "old private content")
     assert service.list_documents("new-session") == []
     assert service.get_document_text("legacy", "new-session") is None
+
+
+
+def test_expired_document_cleanup_continues_when_r2_is_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(service, "UPLOAD_DIR", tmp_path / "uploads")
+    monkeypatch.setattr(service, "DB_PATH", tmp_path / "knowledge.db")
+    service.initialize_storage()
+    with service._connect() as connection:
+        seed_document(connection, "doc-expired", "expired-session", "expired.txt", "expired content")
+
+    class UnavailableStorage:
+        def list(self, prefix):
+            raise service.ObjectStorageError("R2 object listing failed.")
+
+    monkeypatch.setattr(service, "get_object_storage", lambda: UnavailableStorage())
+
+    assert service.cleanup_session_documents(["expired-session"]) == 1
+    assert service.list_documents("expired-session") == []

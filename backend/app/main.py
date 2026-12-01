@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from app.schemas.model_config import ModelConfig, ModelTestResponse
 from app.admin_routes import router as admin_router
+from app.storage.object_storage import ObjectStorageError
 
 from app.services.document_service import (
     get_document_text,
@@ -221,6 +222,16 @@ async def create_document(file: UploadFile = File(...), session: dict = Depends(
             reason=type(error).__name__,
         )
         raise HTTPException(status_code=400, detail=str(error)) from error
+    except ObjectStorageError as error:
+        audit_security_event(
+            "document_storage_failed",
+            session_id=session["id"],
+            reason="object_storage_unavailable",
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Document storage is temporarily unavailable. Please retry.",
+        ) from error
     except Exception as error:
         audit_security_event(
             "document_upload_failed",
