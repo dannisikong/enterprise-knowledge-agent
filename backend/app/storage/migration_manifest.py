@@ -139,8 +139,8 @@ class MigrationManifest:
         _atomic_write(self.path, self.payload)
 
     def start(self) -> None:
-        if self.payload["status"] == "completed":
-            raise ValueError("A completed migration manifest cannot be restarted.")
+        if self.payload["status"] == "completed" and self.payload["objects"].get("status") == "verified":
+            raise ValueError("A fully completed migration manifest cannot be restarted.")
         self.payload["status"] = "running"
         self.payload["started_at"] = self.payload["started_at"] or _utc_now()
         self.payload["completed_at"] = None
@@ -223,6 +223,14 @@ class MigrationManifest:
             ),
         })
 
+    def mark_objects_complete(self) -> None:
+        items = self.payload["objects"]["items"].values()
+        if all(item["status"] == "verified" for item in items):
+            self.payload["objects"]["status"] = "verified"
+            self._refresh_object_counts()
+            self.payload["objects"]["status"] = "verified"
+            self.save()
+
     def add_error(self, stage: str, message: str) -> None:
         self.payload["errors"].append({
             "stage": _safe_identifier(stage, "error stage"),
@@ -234,7 +242,7 @@ class MigrationManifest:
     def finish(self) -> str:
         database_ok = self.payload["database"]["status"] == "verified"
         object_items = list(self.payload["objects"]["items"].values())
-        objects_ok = all(item["status"] == "verified" for item in object_items)
+        objects_ok = self.payload["objects"].get("status") == "verified"
         objects_failed = any(item["status"] == "failed" for item in object_items)
         if database_ok and objects_ok:
             status = "completed"
