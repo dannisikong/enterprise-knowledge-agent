@@ -128,3 +128,35 @@ def test_local_object_storage_exists_and_key_validation(tmp_path):
     assert storage.get("nested/document.txt") == b"body"
     with pytest.raises(ValueError, match="Invalid object key"):
         storage.exists("../escape.txt")
+
+
+def test_r2_list_follows_continuation_tokens():
+    class PagedClient(FakeR2Client):
+        def list_objects_v2(self, **kwargs):
+            self.list_calls.append(kwargs)
+            if "ContinuationToken" not in kwargs:
+                return {
+                    "Contents": [{"Key": "tenant/a.txt"}],
+                    "IsTruncated": True,
+                    "NextContinuationToken": "page-2",
+                }
+            return {"Contents": [{"Key": "tenant/b.txt"}], "IsTruncated": False}
+
+    client = PagedClient()
+    storage = _r2(client, prefix="tenant")
+    assert storage.list("") == ["a.txt", "b.txt"]
+    assert len(client.list_calls) == 2
+    assert client.list_calls[1]["ContinuationToken"] == "page-2"
+
+
+def test_r2_list_provider_failure_is_sanitized():
+    class FailedListClient(FakeR2Client):
+        def list_objects_v2(self, **kwargs):
+            raise ClientError(
+                {"Error": {"Code": "AccessDenied", "Message": "private credentials"}},
+                "ListObjectsV2",
+            )
+
+    with pytest.raises(ObjectStorageError, match="listing failed") as error:
+        _r2(FailedListClient()).list("")
+    assert "credentials" not in str(error.value)
