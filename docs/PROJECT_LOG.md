@@ -221,3 +221,29 @@
 ### 下一步
 - D2 后续工作：完成业务服务的跨数据库 SQL/事务适配，并在独立 PostgreSQL 测试实例上验证；只有测试通过后，才能宣称应用具备完整 PostgreSQL 兼容性。
 - D3 再实施 Alembic schema migration 与 SQLite 数据导入/完整性校验。所有云资源、生产迁移、环境变量和部署仍需另行授权。
+
+
+## 2026-12-01 — 阶段 D2 核心业务 PostgreSQL 兼容合并完成（PR #29）
+
+### 交付内容
+- PR #29：[PostgreSQL 核心业务兼容与集成测试](https://github.com/dannisikong/enterprise-knowledge-agent/pull/29)，用户确认后已 Squash merge 至 `main`。
+- Merge commit：`def81bf3c19ebede6694a7c6024debfb5244a127`。
+- 将 Document、Session、Conversation、Observability、Admin Auth 等核心服务接入统一数据库兼容连接边界；本地未设置 `DATABASE_URL` 时继续使用 SQLite，PostgreSQL 使用 SQLAlchemy 2.x / psycopg 3。
+- 兼容消息历史 `rowid`、`PRAGMA table_info`、`INSERT OR REPLACE`、SQLite 标量 `MAX(a, b)` 和 `AUTOINCREMENT` 等方言差异；保留服务层现有调用方式和事务边界。
+- GitHub Actions 增加 PostgreSQL 16 service container，并执行真实 PostgreSQL 集成测试，覆盖核心表初始化、Session、会话消息/摘要、Trace/反馈/Dashboard 和管理员认证。
+
+### CI 验证
+- GitHub Actions run #141 / ID `46601231707`：全部成功。
+- SQLite 后端测试：127 passed，1 skipped。
+- PostgreSQL 16 集成测试：1 passed。
+- 前端 typecheck/build：成功。
+
+### 边界与风险
+- D2 核心服务跨数据库兼容已由 CI 的 PostgreSQL 16 实例验证；这不等于已连接 Neon 或完成生产切换。
+- Schema 仍由当前服务初始化逻辑管理，后续 D3 将引入 Alembic 并建立正式 schema migration 生命周期。
+- 尚未创建 Neon/R2 资源，未迁移生产数据，未修改 Render 环境变量，未部署。
+- Embedding 模型、向量序列化格式、检索行为和 API 契约均未在本阶段改变。
+
+### 下一步
+- D3：Alembic schema migrations、数据库 schema 版本管理、SQLite 数据导出/导入与数据完整性校验。
+- D3 仍先在本地/CI 环境开发与测试；Neon 资源创建、付费资源、生产数据迁移和部署必须另行取得用户明确授权。

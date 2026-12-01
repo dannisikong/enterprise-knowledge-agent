@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：持久化存储方案与实施 | 进行中（D1 已合并；D2 连接层已合并） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；D1 抽象层与 D2 数据库引擎基础已合并，后续按 D3–D7 推进 |
-| P0 | E：PR #15–#28 线上部署与验收 | 待验收 | PR #15–#28 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：持久化存储方案与实施 | 进行中（D1 已合并；D2 业务兼容与 PostgreSQL 集成测试已合并） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；D1 抽象层与 D2 数据库引擎基础已合并，后续按 D3–D7 推进 |
+| P0 | E：PR #15–#29 线上部署与验收 | 待验收 | PR #15–#28 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 评估结果补齐与对比 | 进行中 | Keyword 结果已记录；Vector/Hybrid 完整结果需补齐 |
 | P1 | 答案质量评估集与忠实度评估 | 待开始 | 补充答案正确性、证据支持度、引用有效性等指标 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -73,7 +73,8 @@
 | 子阶段 | 分支 | 内容 | 状态 |
 |---|---|---|---|
 | D1 | `feat/storage-abstraction-d1` | 统一 SQLite 连接入口；定义 ObjectStorage Protocol 和 LocalObjectStorage；文档处理改为基于 bytes | 已完成（PR #27 已合并；尚未部署） |
-| D2 | `feat/postgres-adapter-d2` | SQLAlchemy 2.x、psycopg 3、连接池、PostgreSQL 引擎配置、SQLite/PostgreSQL 连接层测试 | 已完成（PR #28 已合并；业务 SQL 兼容及真实 PostgreSQL 联调仍待后续完成） |
+| D2a | `feat/postgres-adapter-d2` | SQLAlchemy 2.x、psycopg 3、连接池、PostgreSQL 引擎配置与连接层测试 | 已完成（PR #28 已合并） |
+| D2b | `feat/postgres-business-compat-d2` | 核心业务服务跨数据库适配、SQLite/PostgreSQL SQL 兼容、PostgreSQL 16 CI 集成测试 | 已完成（PR #29 已合并；尚未连接 Neon 或迁移生产数据） |
 | D3 | `feat/postgres-migrations-d3` | Alembic schema migration、SQLite 导出/导入、数据完整性校验 | 待开始 |
 | D4 | `feat/r2-object-storage-d4` | R2 S3-compatible 实现、对象权限隔离、失败补偿与文件迁移支持 | 待开始 |
 | D5 | `feat/storage-migration-tooling-d5` | SQLite/R2 数据迁移工具、manifest、checksum、幂等与失败恢复 | 待开始 |
@@ -90,14 +91,18 @@
 **当前 D1/D2 边界**：
 - 已有统一 SQLite 连接工厂，现有 sqlite3 行为保持兼容。
 - 已有 ObjectStorage Protocol（put/get/delete/list）和 LocalObjectStorage，文档上传、解析、删除及过期会话清理已走存储抽象。
-- D2 已引入 SQLAlchemy 2.x、psycopg 3、DATABASE_URL 解析、PostgreSQL 连接池与 pre-ping；保留原有 sqlite3 服务接口。
-- D2 当前只完成引擎/连接层基础，现有业务服务仍包含 SQLite 专属 SQL，尚不能将生产业务直接切换到 PostgreSQL；需在后续阶段完成查询/事务适配并用真实 PostgreSQL 验证。
+- D2 已引入 SQLAlchemy 2.x、psycopg 3、DATABASE_URL 解析、PostgreSQL 连接池与 pre-ping；保留本地 SQLite/sqlite3 服务行为。
+- PR #29 已将 Document、Session、Conversation、Observability、Admin Auth 等核心服务接入统一兼容连接边界，并处理消息 `rowid`、`PRAGMA table_info`、`INSERT OR REPLACE`、标量 `MAX()`、`AUTOINCREMENT` 等 SQLite 专属 SQL 差异。
+- GitHub Actions 已启动 PostgreSQL 16 服务执行真实集成测试，覆盖核心 schema 初始化、Session、对话历史/摘要、Trace/反馈/Dashboard 与管理员认证；PR #29 最新 CI：SQLite 后端 127 passed / 1 skipped，PostgreSQL 集成 1 passed，前端检查/构建通过。
+- D2 核心服务的 PostgreSQL 兼容已通过 CI 验证，但尚未连接 Neon 实例，也未完成 Alembic schema migration、历史生产数据迁移和生产环境验证；不能宣称已完成生产切换。
 - D1/D2 均未创建 Neon/R2 资源、迁移生产数据、修改 Render 配置或部署。
 
 **待办**：
 - [x] 确定 Neon PostgreSQL + Cloudflare R2 方案及备份/恢复设计方向。
 - [x] 建立数据库连接与对象存储抽象（D1）。
-- [x] 建立 SQLAlchemy/psycopg PostgreSQL 引擎适配与连接层测试（D2 PR #28）；[ ] 完成业务 SQL 跨数据库兼容及真实 PostgreSQL 集成验证。
+- [x] 建立 SQLAlchemy/psycopg PostgreSQL 引擎适配与连接层测试（D2 PR #28）。
+- [x] 完成核心业务 SQL 跨数据库兼容及 PostgreSQL 16 CI 集成验证（D2 PR #29）。
+- [ ] 在 D3/D7 之后按授权连接 Neon，执行迁移演练和生产环境验证。
 - [ ] 完成 schema/data migration（D3）。
 - [ ] 完成 R2 对象存储适配（D4）。
 - [ ] 完成迁移工具、独立备份与恢复机制（D5–D6）。
@@ -105,7 +110,7 @@
 
 ## 阶段 E：部署与线上验收
 
-PR #15–#27 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
+PR #15–#29 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
 
 待办：
 - [ ] 确认目标部署版本与 PR #15–#20 对应的 main 代码。
@@ -164,6 +169,7 @@ PR #15–#27 已合并，但线上部署/验收尚未得到确认。未经用户
 | Trace、反馈与管理员监控 API | PR #13–#15 |
 | 管理员监控后台登录、Dashboard、Trace 列表、诊断详情、H5 适配与自动化测试 | PR #22–#26 |
 | 数据库/对象存储抽象（D1） | PR #27 |
+| PostgreSQL 引擎与核心业务兼容（D2） | PR #28–#29 |
 | 模型容错、Embedding 解耦、索引恢复、ZIP 部分失败、Trace 诊断 | PR #16–#20 |
 
 ## 维护规则
