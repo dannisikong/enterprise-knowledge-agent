@@ -50,6 +50,12 @@ jobs:
         working-directory: backend
         run: python -m pytest -q
 
+      - name: Apply Alembic migrations on PostgreSQL
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/enterprise_agent_test
+        run: python -m alembic upgrade head
+
       - name: Run PostgreSQL integration tests
         working-directory: backend
         env:
