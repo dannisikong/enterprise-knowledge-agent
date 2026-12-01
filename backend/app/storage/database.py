@@ -118,6 +118,10 @@ class _RowsResult:
         self._rows = rows
         self.rowcount = len(rows)
 
+    def __iter__(self):
+        while self._rows:
+            yield _CompatRow(self._rows.pop(0))
+
     def fetchone(self):
         return _CompatRow(self._rows.pop(0)) if self._rows else None
 
