@@ -139,8 +139,8 @@ class MigrationManifest:
         _atomic_write(self.path, self.payload)
 
     def start(self) -> None:
-        if self.payload["status"] == "completed":
-            raise ValueError("A completed migration manifest cannot be restarted.")
+        if self.payload["status"] == "completed" and self.payload["objects"].get("status") == "verified":
+            raise ValueError("A fully completed migration manifest cannot be restarted.")
         self.payload["status"] = "running"
         self.payload["started_at"] = self.payload["started_at"] or _utc_now()
         self.payload["completed_at"] = None
@@ -181,21 +181,26 @@ class MigrationManifest:
         object_id: str,
         source_key: str,
         target_key: str,
-        size: int,
-        sha256: str,
+        size: int | None,
+        sha256: str | None,
         status: str,
         error: str | None = None,
     ) -> None:
         object_id = _safe_identifier(object_id, "object identifier")
         if status not in {"pending", "uploaded", "verified", "failed"}:
             raise ValueError("Invalid object migration status.")
-        if size < 0 or len(sha256) != 64 or any(c not in "0123456789abcdef" for c in sha256.lower()):
+        if status == "failed" and size is None and sha256 is None:
+            pass
+        elif (
+            size is None or size < 0 or sha256 is None or len(sha256) != 64
+            or any(c not in "0123456789abcdef" for c in sha256.lower())
+        ):
             raise ValueError("Invalid object size or SHA-256 checksum.")
         self.payload["objects"]["items"][object_id] = {
             "source_key": _safe_identifier(source_key, "source object key"),
             "target_key": _safe_identifier(target_key, "target object key"),
             "size": size,
-            "sha256": sha256.lower(),
+            "sha256": sha256.lower() if sha256 else None,
             "status": status,
             "error": str(error)[:500] if error else None,
             "updated_at": _utc_now(),
@@ -218,6 +223,14 @@ class MigrationManifest:
             ),
         })
 
+    def mark_objects_complete(self) -> None:
+        items = self.payload["objects"]["items"].values()
+        if all(item["status"] == "verified" for item in items):
+            self.payload["objects"]["status"] = "verified"
+            self._refresh_object_counts()
+            self.payload["objects"]["status"] = "verified"
+            self.save()
+
     def add_error(self, stage: str, message: str) -> None:
         self.payload["errors"].append({
             "stage": _safe_identifier(stage, "error stage"),
@@ -229,7 +242,7 @@ class MigrationManifest:
     def finish(self) -> str:
         database_ok = self.payload["database"]["status"] == "verified"
         object_items = list(self.payload["objects"]["items"].values())
-        objects_ok = all(item["status"] == "verified" for item in object_items)
+        objects_ok = self.payload["objects"].get("status") == "verified"
         objects_failed = any(item["status"] == "failed" for item in object_items)
         if database_ok and objects_ok:
             status = "completed"
