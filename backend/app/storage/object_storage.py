@@ -39,13 +39,11 @@ class LocalObjectStorage:
         self._path(key).unlink(missing_ok=True)
 
     def list(self, prefix: str) -> list[str]:
-        base = self._path(prefix)
-        if base.is_file():
-            return [prefix]
-        if not base.exists():
+        if not self.root.exists():
             return []
         return [
             path.relative_to(self.root).as_posix()
-            for path in base.rglob("*")
+            for path in self.root.rglob("*")
             if path.is_file()
+            and path.relative_to(self.root).as_posix().startswith(prefix)
         ]
