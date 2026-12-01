@@ -7,7 +7,7 @@ import logging
 import re
 from pathlib import Path
 
-from app.storage.database import connect_database_compat, default_database_path
+from app.storage.database import connect_database_compat, connect_sqlite
 from app.storage.migration_manifest import MigrationManifest, sha256_file
 from app.storage.object_storage import ObjectStorage, R2ObjectStorage
 
@@ -114,6 +114,7 @@ def migrate_local_files(connection, source_dir: str | Path, storage: ObjectStora
             result["failures"].append({"document_id": document_id, "reason": "migration_error"})
             logger.warning("Object migration failed for document %s (%s)", document_id, type(error).__name__)
 
+    manifest.mark_objects_complete()
     manifest.finish()
     return result
 
@@ -137,8 +138,15 @@ def main() -> None:
         )
 
     storage = R2ObjectStorage.from_environment()
-    with connect_database_compat(args.database_path or default_database_path()) as connection:
-        report = migrate_local_files(connection, args.source_dir, storage, manifest)
+    if args.database_path:
+        connection = connect_sqlite(args.database_path)
+        try:
+            report = migrate_local_files(connection, args.source_dir, storage, manifest)
+        finally:
+            connection.close()
+    else:
+        with connect_database_compat() as connection:
+            report = migrate_local_files(connection, args.source_dir, storage, manifest)
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
