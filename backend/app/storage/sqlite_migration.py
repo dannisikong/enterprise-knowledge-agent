@@ -10,11 +10,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from sqlalchemy import Engine, MetaData, Table, create_engine, inspect, select
+from sqlalchemy import Engine, MetaData, Table, create_engine, func, inspect, select
+from sqlalchemy.engine import make_url
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-
-from app.storage.schema import metadata as application_metadata
 
 TABLE_ORDER = (
     "sessions",
@@ -49,11 +48,17 @@ def _canonical_row(row: dict[str, Any], columns: Iterable[str]) -> bytes:
 
 
 def _rows_digest(rows: Iterable[dict[str, Any]], columns: list[str]) -> str:
-    hashes = sorted(hashlib.sha256(_canonical_row(row, columns)).hexdigest() for row in rows)
-    digest = hashlib.sha256()
-    for value in hashes:
-        digest.update(value.encode("ascii"))
-    return digest.hexdigest()
+    # Order-independent streaming digest: bounded memory even for large corpora.
+    total = 0
+    xor = 0
+    count = 0
+    for row in rows:
+        value = int.from_bytes(hashlib.sha256(_canonical_row(row, columns)).digest(), "big")
+        total = (total + value) % (1 << 256)
+        xor ^= value
+        count += 1
+    payload = f"{count}:{total:064x}:{xor:064x}".encode("ascii")
+    return hashlib.sha256(payload).hexdigest()
 
 
 def export_sqlite_database(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
@@ -142,12 +147,24 @@ def _load_and_verify_bundle(bundle_dir: Path) -> dict[str, Any]:
         path = (bundle_dir / filename).resolve()
         if path.parent != bundle_dir.resolve():
             raise ValueError("Migration bundle contains an invalid file path.")
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
         if digest != item.get("sha256"):
             raise ValueError(f"Checksum mismatch for {table_name}.jsonl.")
-        count = sum(1 for _ in _read_jsonl(path))
+        rows = _read_jsonl(path)
+        count = 0
+        for _ in rows:
+            count += 1
         if count != item.get("row_count"):
             raise ValueError(f"Row count mismatch in export bundle for {table_name}.")
+        expected_content_digest = item.get("content_digest")
+        if expected_content_digest:
+            actual_content_digest = _rows_digest(
+                ({key: _from_json_value(value) for key, value in row.items()} for row in _read_jsonl(path)),
+                list(item.get("columns") or []),
+            )
+            if actual_content_digest != expected_content_digest:
+                raise ValueError(f"Content digest mismatch for {table_name}.jsonl.")
     return manifest
 
 
@@ -161,12 +178,22 @@ def _table_for(engine: Engine, table_name: str) -> Table:
     return Table(table_name, reflected, autoload_with=engine)
 
 
-def _existing_rows(connection, table: Table, columns: list[str]) -> list[dict[str, Any]]:
+def _existing_rows(connection, table: Table, columns: list[str]):
     primary_keys = [column.name for column in table.primary_key.columns]
     statement = select(*(table.c[name] for name in columns))
     if primary_keys:
         statement = statement.order_by(*(table.c[name] for name in primary_keys if name in columns))
-    return [dict(row) for row in connection.execute(statement).mappings().all()]
+    for row in connection.execute(statement).mappings():
+        yield dict(row)
+
+
+def _normalize_target_url(target_url: str) -> str:
+    parsed = make_url(target_url.strip())
+    if parsed.drivername == "postgres":
+        return target_url.replace("postgres://", "postgresql+psycopg://", 1)
+    if parsed.drivername == "postgresql":
+        return target_url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return target_url
 
 
 def import_bundle(bundle_dir: str | Path, target_url: str, *, batch_size: int = 500) -> dict[str, Any]:
@@ -174,7 +201,7 @@ def import_bundle(bundle_dir: str | Path, target_url: str, *, batch_size: int = 
     manifest = _load_and_verify_bundle(bundle)
     if not target_url.strip():
         raise ValueError("An explicit target database URL is required.")
-    engine = create_engine(target_url, pool_pre_ping=True)
+    engine = create_engine(_normalize_target_url(target_url), pool_pre_ping=True)
     report: dict[str, Any] = {"target_dialect": engine.dialect.name, "tables": {}}
     try:
         target_tables = {name: _table_for(engine, name) for name in TABLE_ORDER}
@@ -193,7 +220,9 @@ def import_bundle(bundle_dir: str | Path, target_url: str, *, batch_size: int = 
                 if not common_columns:
                     if source_count:
                         raise RuntimeError(f"No compatible columns found for {table_name}.")
-                    target_count = connection.execute(select(table).with_only_columns(table.primary_key.columns[0])).fetchall()
+                    target_count = connection.execute(
+                        select(func.count()).select_from(table)
+                    ).scalar_one()
                     if target_count:
                         raise RuntimeError(f"Target table {table_name} is not empty but the source bundle has no such table.")
                     report["tables"][table_name] = {
@@ -220,10 +249,12 @@ def import_bundle(bundle_dir: str | Path, target_url: str, *, batch_size: int = 
                     if batch:
                         connection.execute(statement, batch)
 
-                target_rows = _existing_rows(connection, table, common_columns)
-                if len(target_rows) != source_count:
+                target_count = connection.execute(
+                    select(func.count()).select_from(table)
+                ).scalar_one()
+                if target_count != source_count:
                     raise RuntimeError(
-                        f"Target row count mismatch for {table_name}: expected {source_count}, found {len(target_rows)}. "
+                        f"Target row count mismatch for {table_name}: expected {source_count}, found {target_count}. "
                         "The transaction has been rolled back."
                     )
                 source_path = bundle / source_info["file"] if source_info.get("file") else None
@@ -232,7 +263,7 @@ def import_bundle(bundle_dir: str | Path, target_url: str, *, batch_size: int = 
                     if source_path else iter(())
                 )
                 expected_digest = _rows_digest(source_rows, common_columns)
-                actual_digest = _rows_digest(target_rows, common_columns)
+                actual_digest = _rows_digest(_existing_rows(connection, table, common_columns), common_columns)
                 if expected_digest != actual_digest:
                     raise RuntimeError(
                         f"Target content verification failed for {table_name}. "
@@ -240,7 +271,7 @@ def import_bundle(bundle_dir: str | Path, target_url: str, *, batch_size: int = 
                     )
                 report["tables"][table_name] = {
                     "source_rows": source_count,
-                    "target_rows": len(target_rows),
+                    "target_rows": target_count,
                     "verified": True,
                 }
 
