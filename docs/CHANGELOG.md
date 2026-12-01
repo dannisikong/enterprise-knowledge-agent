@@ -67,3 +67,15 @@ All entries are concise handover snapshots. This is not a raw chat transcript.
 - Clarified that the new capabilities are repository-verified only. No Render deployment SHA or user confirmation of deployment of today's features was available in this check.
 - Updated next validation priorities: ZIP/document lifecycle and concurrency; trace correctness, privacy, isolation and retention; admin auth/authorization; long-context summary quality; and confirmation of whether an admin observability frontend view exists.
 - No application code, workflows, configuration, branch protection, secrets, or Render settings were modified. Only the two authorized archive files were updated.
+
+
+## 2026-11-30 — resilience, recovery, and admin console milestones
+
+- Merged PRs #16–#20 completed model provider error classification, bounded retries and optional backend-only fallback; upload/embedding decoupling; persistent embedding index status and reindex recovery; ZIP per-member partial-failure handling; and structured Trace recovery diagnostics.
+- PR #20's validation summary records 113 backend tests passed and frontend typecheck/build passed. Merged-main CI runs for PRs #16–#20 succeeded: `46358486558`, `46360216555`, `46373131979`, `46374856603`, and `46377264280`.
+- PR #21 added `docs/PROJECT_ROADMAP.md` (backlog/status source of truth) and `docs/PROJECT_LOG.md` (progress log), including explicit separation of code merge, deployment, and online acceptance.
+- Admin console phase C advanced through four merged PRs: #22 C1 secure `/admin` login/shell with HttpOnly cookie and CSRF protections; #23 C2 monitoring dashboard; #24 C3 searchable/filterable Trace list; #25 C4 Trace diagnostics detail with safe decoding and recovery/evidence/feedback presentation.
+- Main-branch CI runs for PRs #21–#25 succeeded: `46378337050`, `46409729922`, `46414337185`, `46418333049`, and `46419816898`. Intermediate PR commits had some failed checks before fixes; the merged-main runs listed here passed.
+- As of the 2026-12-01 check, PR #26 (C5 mobile admin experience and frontend component tests) remains open; its latest PR CI run `46559530392` succeeded. It is not merged.
+- No Render deployment SHA, deployment, Render environment change, or online acceptance was verified. Do not infer production availability from merges or CI.
+- This archive refresh updated only `docs/PROJECT_CONTEXT.md` and `docs/CHANGELOG.md`; application code, workflows, configuration, secrets, branch protection, and Render settings were not changed.
