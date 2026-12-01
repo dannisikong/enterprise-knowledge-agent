@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：持久化存储方案与实施 | 进行中（D1–D5 部分完成；PR #32 已合并，尚未连接真实 Neon/R2 或迁移生产数据） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；数据库迁移基础和 R2 适配代码已合并，后续按 D5–D7 推进 |
-| P0 | E：PR #15–#31 线上部署与验收 | 待验收 | PR #15–#31 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：持久化存储方案与实施 | 进行中（D1–D5b 部分完成；PR #33 已合并，尚未连接真实 Neon/R2 或迁移生产数据） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；数据库迁移基础和 R2 适配代码已合并，后续按 D5–D7 推进 |
+| P0 | E：PR #15–#33 线上部署与验收 | 待验收 | PR #15–#31 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 评估结果补齐与对比 | 进行中 | Keyword 结果已记录；Vector/Hybrid 完整结果需补齐 |
 | P1 | 答案质量评估集与忠实度评估 | 待开始 | 补充答案正确性、证据支持度、引用有效性等指标 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -77,7 +77,7 @@
 | D2b | `feat/postgres-business-compat-d2` | 核心业务服务跨数据库适配、SQLite/PostgreSQL SQL 兼容、PostgreSQL 16 CI 集成测试 | 已完成（PR #29 已合并；尚未连接 Neon 或迁移生产数据） |
 | D3 | `feat/postgres-migrations-d3` | Alembic schema migration、SQLite 导出/导入、数据完整性校验 | 已完成（PR #30 已合并；尚未迁移生产数据） |
 | D4 | `feat/r2-object-storage-d4` | R2 S3-compatible 实现、对象权限隔离、失败补偿与文件迁移支持 | 已完成（PR #31 已合并；尚未创建 R2 Bucket、连接真实 R2 或迁移线上文件） |
-| D5a | `feat/migration-manifest-d5` | 版本化迁移 Manifest、原子持久化、数据库阶段状态、对象迁移记录与流式 SHA-256 | 已完成（PR #32 已合并；仅基础框架） |\n| D5b | `feat/r2-file-migration-d5` | 本地文件到 R2 迁移、SHA-256 校验、幂等上传与断点续传 | 待开始 |\n| D5c | `feat/migration-reconciliation-d5` | 数据库/对象对账、孤儿对象与缺失文件报告、失败恢复与完整迁移验收 | 待开始 |
+| D5a | `feat/migration-manifest-d5` | 版本化迁移 Manifest、原子持久化、数据库阶段状态、对象迁移记录与流式 SHA-256 | 已完成（PR #32 已合并；仅基础框架） |\n| D5b | `feat/r2-file-migration-d5b` | 本地文件到 R2 迁移、SHA-256 校验、幂等上传与断点续传 | 已完成（PR #33 已合并；未连接真实 R2、未迁移生产文件） |\n| D5c | `feat/migration-reconciliation-d5` | 数据库/对象对账、孤儿对象与缺失文件报告、失败恢复与完整迁移验收 | 待开始 |
 | D6 | `feat/backup-recovery-d6` | PostgreSQL 与对象文件独立备份、加密、保留策略、校验和恢复演练 | 待开始 |
 | D7 | `feat/storage-cutover-d7` | 生产切换手册、环境变量说明、健康检查、回滚与故障手册；仅准备，不自动部署 | 待开始 |
 
@@ -88,7 +88,7 @@
 - 至少一个加密备份副本放在 Cloudflare 之外或用户控制的离线存储；同账号第二个 R2 bucket 不视为跨供应商备份。
 - 每月进行恢复演练。
 
-**当前 D1–D5a 边界**：
+**当前 D1–D5b 边界**：
 - 已有统一 SQLite 连接工厂，现有 sqlite3 行为保持兼容。
 - 已有 ObjectStorage Protocol（put/get/delete/list）和 LocalObjectStorage，文档上传、解析、删除及过期会话清理已走存储抽象。
 - D2 已引入 SQLAlchemy 2.x、psycopg 3、DATABASE_URL 解析、PostgreSQL 连接池与 pre-ping；保留本地 SQLite/sqlite3 服务行为。
@@ -114,7 +114,7 @@
 
 ## 阶段 E：部署与线上验收
 
-PR #15–#31 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
+PR #15–#33 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
 
 待办：
 - [ ] 确认目标部署版本与 PR #15–#20 对应的 main 代码。
