@@ -259,8 +259,13 @@ def backup_postgres_database(
             passfile.write(passfile_content)
             passfile.flush()
             os.fsync(passfile.fileno())
-        environment = os.environ.copy()
-        environment.pop("PGPASSWORD", None)
+        # Pass only the process environment required by libpq/pg_dump. In
+        # particular, do not inherit DATABASE_URL or unrelated application secrets.
+        environment = {
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": os.environ.get("HOME", ""),
+            "LANG": os.environ.get("LANG", "C.UTF-8"),
+        }
         environment.update(libpq_environment)
         environment["PGPASSFILE"] = passfile_path
         try:
