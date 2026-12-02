@@ -132,6 +132,7 @@ jobs:
           GITHUB_RUN_STARTED_AT: ${{ github.run_started_at }}
           GITHUB_SHA: ${{ github.sha }}
           CUTOVER_DRILL_REPORT_DIR: artifacts/cutover-drill
+          PYTHONPATH: .
         run: python scripts/generate_cutover_drill_report.py
 
       - name: Upload storage cutover drill report
