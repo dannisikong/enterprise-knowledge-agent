@@ -251,6 +251,7 @@ def backup_postgres_database(
 
     pass_fd, passfile_path = tempfile.mkstemp(prefix="eka-pgpass-")
     encrypted_fd, encrypted_path = tempfile.mkstemp(prefix="eka-pgbackup-", suffix=".enc")
+    os.close(encrypted_fd)
     process = None
     try:
         os.fchmod(pass_fd, 0o600)
@@ -274,7 +275,8 @@ def backup_postgres_database(
             raise BackupError("pg_dump executable is not available.") from None
 
         assert process.stdout is not None
-        with os.fdopen(encrypted_fd, "wb") as encrypted_output:
+        with Path(encrypted_path).open("wb") as encrypted_output:
+            os.chmod(encrypted_path, 0o600)
             size, checksum = _encrypt_stream(process.stdout, encrypted_output, key)
         return_code = process.wait()
         if return_code != 0:
