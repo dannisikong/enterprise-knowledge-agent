@@ -86,7 +86,7 @@
 | D6d | `feat/restore-drill-d6d` | 数据库/对象恢复、完整性核对、隔离环境恢复演练与恢复手册 | 已完成（PR #38 已合并；仅 CI/本地隔离环境验证，未执行生产恢复） |
 | D7a | `feat/storage-cutover-preflight-d7a` | 生产配置 fail-closed 校验、`/ready` 数据库与对象存储依赖检查、自动化测试 | 已完成（PR #39 已合并；尚未连接真实 Neon/R2 或部署） |
 | D7b | `feat/storage-migration-preflight-d7b` | 生产迁移预检、数据清单和迁移报告 | 已完成（PR #40 已合并；未执行生产预检） |
-| D7c | `feat/storage-cutover-runbook-d7c` | 生产切换步骤、回滚方案和故障手册 | 待开始 |
+| D7c | `feat/storage-cutover-runbook-d7c` | 生产切换步骤、回滚方案和故障手册 | 进行中（PR #41 开发中） |
 | D7d | `feat/storage-cutover-acceptance-d7d` | 线上验收清单、自动化冒烟测试和演练报告 | 待开始 |
 
 **备份与恢复目标（初始值，需通过演练验证）**：
