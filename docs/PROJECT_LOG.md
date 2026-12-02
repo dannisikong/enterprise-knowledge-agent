@@ -428,3 +428,30 @@
 
 ### 下一步
 - D6b 已完成代码合并与 CI 验证。下一阶段 D6c：实现 R2 对象增量备份、对象清单与 SHA-256 校验，并抽象跨供应商备份目标；继续只使用模拟/测试存储，不创建真实云资源、不执行生产备份、不修改 Render 配置、不部署。
+
+
+## 2026-12-02 — D6c R2 对象增量备份合并完成（PR #37）
+
+### 交付内容
+- PR #37：[Incremental encrypted R2 object backup (D6c)](https://github.com/dannisikong/enterprise-knowledge-agent/pull/37)，用户确认后已 Squash merge 至 `main`。
+- 分支：`feat/r2-backup-d6c`；Head SHA：`733a8e5430e2567a1d31ed7f7ee0c2cf1249b04a`。
+- Merge commit：`f65cf1ec2f4ddf03f6aa8bf404b02a1888ff7358`。
+- 新增 `backend/app/storage/backup_storage.py`：备份目标协议、本地文件系统适配器，以及面向独立供应商（如 Backblaze B2）的 S3-compatible 目标适配器；支持对象上传、下载、存在性检查和分页列举，拒绝默认覆盖已有 artifact，并校验 HTTPS endpoint。
+- 新增 `backend/app/storage/r2_object_backup.py`：读取对象源清单，按源 Key、大小和 SHA-256 与上次加密快照索引比较；新增/变化对象使用 D6b AES-256-GCM 格式加密后写入目标端，读回并认证解密，校验明文大小与 SHA-256。
+- 备份 Manifest 记录加密 artifact 的实际存储大小和 ciphertext SHA-256；快照索引自身也加密、读回校验，并记录在 D6 Backup Manifest 中。
+- 增量索引按源 prefix 隔离。复用旧 artifact 前会重新下载、解密和验证，防止目标端对象损坏后被错误复用。
+- 单对象失败不阻断其他对象；失败时不发布不完整快照索引；可使用同一个仍在运行的 Backup Manifest/backup_id 续跑。源端已删除对象会记录为 removed_from_source，但不会删除历史备份副本。
+- 新增 `backend/tests/test_r2_object_backup.py` 和 `docs/R2_OBJECT_BACKUP_D6C.md`，覆盖增量复用、变化/删除识别、加密读回、单对象故障、断点续跑、损坏artifact、prefix隔离及 S3-compatible 适配器。
+
+### CI 验证
+- GitHub Actions Run #188 / ID `46832438715`：Backend tests **195 passed / 3 skipped**；PostgreSQL 16 integration/backup tests **8 passed**；Frontend tests、typecheck 和 build 全部 success。
+
+### 边界与风险
+- CI 使用 fake object source、local destination 和 fake S3 client；没有连接真实 Cloudflare R2、Backblaze B2 或 Neon。
+- S3-compatible adapter 只适配已存在的目标 Bucket，不创建资源或凭证；未配置真实跨供应商备份。
+- 未执行生产备份或恢复，未修改 Render 环境变量，未部署。
+- D6c 仅完成对象备份组件；完整数据库/对象恢复编排、恢复后核对和隔离环境恢复演练仍待 D6d。保留策略执行和历史备份清理不由本 PR 自动执行。
+
+### 下一步
+- D6a–D6c 已完成代码合并和 CI 验证。下一阶段 D6d：实现 PostgreSQL 与对象文件的恢复流程、恢复后数据库/对象/Manifest 完整性核对，以及仅针对隔离测试环境的端到端恢复演练。
+- D6d 仍先在本地/CI 和临时测试资源模拟环境中开发；生产恢复、真实云资源创建、Render 配置修改和部署均需另行明确授权。
