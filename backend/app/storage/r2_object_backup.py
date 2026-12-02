@@ -108,6 +108,7 @@ def backup_r2_objects(
     result = {
         "total": len(source_keys),
         "uploaded": 0,
+        "recovered": 0,
         "reused": 0,
         "removed_from_source": sorted(set(previous_objects) - set(source_keys)),
         "failed": 0,
@@ -145,7 +146,8 @@ def backup_r2_objects(
                 encrypted_size, encrypted_digest = _encrypt_bytes(content, key, encrypted_path)
 
                 stored_path = Path(temporary) / "stored.enc"
-                if destination.exists(artifact_key):
+                artifact_already_exists = destination.exists(artifact_key)
+                if artifact_already_exists:
                     # Recover safely from a crash after upload but before manifest/index update.
                     destination.get_file(artifact_key, stored_path)
                 else:
@@ -180,7 +182,10 @@ def backup_r2_objects(
                 "sha256": source_digest,
                 "artifact_key": artifact_key,
             }
-            result["uploaded"] += 1
+            if artifact_already_exists:
+                result["recovered"] += 1
+            else:
+                result["uploaded"] += 1
         except Exception as error:
             result["failed"] += 1
             result["failures"].append({
