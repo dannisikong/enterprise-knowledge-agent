@@ -455,3 +455,32 @@
 ### 下一步
 - D6a–D6c 已完成代码合并和 CI 验证。下一阶段 D6d：实现 PostgreSQL 与对象文件的恢复流程、恢复后数据库/对象/Manifest 完整性核对，以及仅针对隔离测试环境的端到端恢复演练。
 - D6d 仍先在本地/CI 和临时测试资源模拟环境中开发；生产恢复、真实云资源创建、Render 配置修改和部署均需另行明确授权。
+
+
+## 2026-12-02 — D6d 隔离恢复与演练能力合并完成（PR #38）
+
+### 交付内容
+- PR #38：[feat(storage): add isolated backup restore drills (D6d)](https://github.com/dannisikong/enterprise-knowledge-agent/pull/38)，用户已确认合并至 `main`。
+- 分支：`feat/restore-drill-d6d`；Head SHA：`3b44af486ab13ae48a6f38b5c0dcdb8a220dd460`。
+- Merge commit：`bf7a3ea5bbf49d4162b345d8482d4e213265f9c6`。
+- 新增 `backend/app/storage/restore_drill.py`：实现加密 PostgreSQL 备份恢复与 R2 对象快照恢复。
+- PostgreSQL 恢复前先核对加密 artifact 的大小和 SHA-256，再进行 AES-256-GCM 认证解密；只允许目标数据库名以 `eka_restore_` 开头，默认仅允许 loopback 主机，并拒绝已有 public 表的非空数据库。使用 `pg_restore --exit-on-error --single-transaction --no-owner --no-acl`，数据库密码通过权限为 0600 的临时 PGPASSFILE 提供，不进入命令参数或日志。
+- 对象恢复要求目标 prefix 为空；先验证加密快照索引，再逐对象解密并校验明文大小与 SHA-256；校验对象 Key，单对象失败不阻断其他对象，但结果会标记为 partial。
+- 新增恢复演练报告，记录数据库表清单/数量、对象恢复数量、失败类别、恢复耗时及开始恢复时的备份年龄。只有数据库和对象两个组件都成功才报告 completed。
+- 新增 `backend/tests/test_restore_drill.py` 与 `docs/RESTORE_DRILL_D6D.md`，覆盖对象快照恢复、错误密钥、损坏索引、路径穿越、非空目标拒绝、数据库凭证保护，以及 PostgreSQL 16 的实际备份—加密—解密—恢复—行数据核验闭环。
+- CI 将 PostgreSQL 客户端固定为 PostgreSQL 16，避免 pg_dump 客户端版本高于 CI PostgreSQL 服务端导致的兼容问题。
+
+### CI 验证
+- GitHub Actions Run #195 / ID `46836781285`：Backend tests、PostgreSQL Alembic/integration tests（包含真实 pg_dump/pg_restore 隔离恢复演练）、Frontend tests、Frontend typecheck/build 全部 success。
+- 最终 CI commit：`3b44af486ab13ae48a6f38b5c0dcdb8a220dd460`。
+
+### 边界与风险
+- PostgreSQL 恢复测试使用 CI 临时 PostgreSQL 16 服务和新建的隔离测试数据库；对象恢复使用本地存储适配器。未连接真实 Neon、Cloudflare R2 或 Backblaze B2。
+- 恢复工具不会创建/删除数据库，不修改源数据库或源对象；失败的隔离目标需由演练操作者丢弃后重新创建。
+- RPO 24 小时、RTO 4 小时仍是目标值；CI 演练不能替代生产环境定期恢复演练，报告中的备份年龄和恢复耗时也不能单独证明真实业务 RPO/RTO。
+- 未创建云资源或付费服务，未执行生产备份/恢复，未修改 Render 环境变量，未部署。
+
+### 阶段结论与下一步
+- D6a–D6d 均已合并，独立备份与隔离恢复的代码实现阶段完成。
+- D6 的生产运行能力仍待后续授权：配置真实跨供应商备份目标与密钥管理、连接 Neon/R2、执行首轮生产备份并完成隔离恢复演练。
+- 下一阶段 D7：整理生产切换、环境变量、健康检查、回滚与故障手册；先提供方案并等待用户确认。生产资源创建、生产数据迁移、Render 配置修改和部署仍需单独授权。
