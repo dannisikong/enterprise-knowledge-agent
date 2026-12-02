@@ -596,3 +596,22 @@
 
 ### 下一步
 - 完成文档自检并创建 PR #41；CI/检查结果以 GitHub PR Checks 为准。用户验收并明确确认合并前，不合并 PR。
+
+
+## 2026-12-02 — D7c 生产存储切换 Runbook 合并完成（PR #41）
+
+### 交付内容
+- PR #41：[`docs(storage): add D7c production cutover runbook`](https://github.com/dannisikong/enterprise-knowledge-agent/pull/41)，已 Squash merge 至 `main`。
+- Merge commit：`01c4b227dba2bbb723ce1704be4ed67d48f30ff1`。
+- 新增 `docs/STORAGE_CUTOVER_RUNBOOK_D7C.md`，涵盖切换前置条件、维护窗口与一致性快照、数据库/文件迁移顺序、完整性对账、配置切换、Go/No-Go、线上验收、故障矩阵、回滚决策树和旧存储保留规则。
+- 明确切换后新系统一旦接受写入，旧 SQLite 快照不再是无损回滚目标；当前尚无经过验证的 PostgreSQL/R2 → SQLite/本地存储反向同步能力，禁止仅切回环境变量并声称无损回滚。
+
+### CI 与边界
+- GitHub Actions Run #215 / ID `46866283808`：Backend tests、Alembic migrations、PostgreSQL 16 integration tests、Frontend tests、typecheck/build 全部 success。
+- 用户确认 PR #41 合并；Squash merge 成功。
+- 本次仅合并操作手册与档案更新；未创建 Neon/R2/独立备份资源，未连接真实生产服务，未读取/导出/迁移生产数据，未修改 Render 环境变量或部署。
+
+### 下一步
+- D7c Runbook 已完成代码/文档合并。
+- D7d：线上验收清单、自动化冒烟测试和演练报告，开始前先提交详细方案与分支/PR计划，等待用户确认。
+- 真实云资源创建、生产预检/备份/迁移、Render 配置变更和部署仍需分别取得明确授权。
