@@ -170,3 +170,75 @@ def test_destination_never_overwrites_existing_object_artifact(tmp_path):
         destination.put_file("objects/data/existing.enc", replacement)
 
     assert (destination.root / "objects/data/existing.enc").read_bytes() == b"existing"
+
+
+
+def test_failed_run_can_resume_with_same_manifest_and_backup_id(tmp_path):
+    source = FakeObjectSource(
+        {"a.txt": b"first", "b.txt": b"second", "c.txt": b"third"},
+        failures={"b.txt"},
+    )
+    destination = LocalBackupArtifactStorage(tmp_path / "offsite")
+    manifest = _manifest(tmp_path / "manifest.json")
+    backup_id = manifest.backup_id
+
+    first = backup_r2_objects(
+        source, destination, manifest,
+        encryption_key=b"d" * 32, key_reference="TEST_KEY",
+    )
+    assert first["failed"] == 1
+    assert first["uploaded"] == 2
+    assert manifest.backup_id == backup_id
+    assert not destination.list_keys("objects/index/")
+
+    source.failures.clear()
+    second = backup_r2_objects(
+        source, destination, manifest,
+        encryption_key=b"d" * 32, key_reference="TEST_KEY",
+    )
+    assert second["failed"] == 0
+    assert second["uploaded"] == 1
+    assert second["recovered"] == 2
+    assert second["index_key"]
+    assert manifest.payload["components"]["objects"]["status"] == "completed"
+
+
+def test_source_listing_failure_aborts_without_publishing_snapshot(tmp_path):
+    class ListingFailure(FakeObjectSource):
+        def list(self, prefix):
+            raise ObjectStorageError("simulated list outage")
+
+    source = ListingFailure({"a.txt": b"source"})
+    destination = LocalBackupArtifactStorage(tmp_path / "offsite")
+    manifest = _manifest(tmp_path / "manifest.json")
+
+    with pytest.raises(Exception, match="could not enumerate"):
+        backup_r2_objects(
+            source, destination, manifest,
+            encryption_key=b"e" * 32, key_reference="TEST_KEY",
+        )
+
+    assert manifest.payload["components"]["objects"]["status"] == "failed"
+    assert not destination.list_keys("objects/index/")
+
+
+def test_corrupted_existing_run_artifact_is_not_overwritten(tmp_path):
+    source = FakeObjectSource({"a.txt": b"source bytes"})
+    destination = LocalBackupArtifactStorage(tmp_path / "offsite")
+    manifest = _manifest(tmp_path / "manifest.json")
+    key = b"f" * 32
+
+    first = backup_r2_objects(source, destination, manifest, encryption_key=key, key_reference="TEST_KEY")
+    index = json.loads(_decrypt_index(destination, first["index_key"], key).decode("utf-8"))
+    artifact_key = index["objects"]["a.txt"]["artifact_key"]
+    stored = destination.root / artifact_key
+    stored.write_bytes(b"tampered")
+
+    retry_manifest = _manifest(tmp_path / "retry.json")
+    # Force the same backup ID so the executor finds the existing immutable artifact.
+    retry_manifest.payload["backup_id"] = manifest.backup_id
+    retry_manifest.save()
+
+    with pytest.raises(Exception, match="object backup failed"):
+        backup_r2_objects(source, destination, retry_manifest, encryption_key=key, key_reference="TEST_KEY")
+    assert stored.read_bytes() == b"tampered"
