@@ -26,6 +26,7 @@ def main() -> None:
         run_id=os.getenv("GITHUB_RUN_ID", "local"),
         commit_sha=os.getenv("GITHUB_SHA", "unknown"),
         environment="ci",
+        started_at=os.getenv("GITHUB_RUN_STARTED_AT"),
     )
     output = Path(os.getenv("CUTOVER_DRILL_REPORT_DIR", "artifacts/cutover-drill"))
     write_drill_report(
