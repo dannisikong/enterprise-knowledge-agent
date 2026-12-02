@@ -550,3 +550,31 @@
 
 ### 下一步
 - 完成代码审查和CI；全绿后创建PR供用户检查，未经用户确认不合并。
+
+
+## 2026-12-02 — D7b 生产迁移只读预检合并完成（PR #40）
+
+### 交付内容
+- PR #40：[feat(storage): add read-only migration preflight (D7b)](https://github.com/dannisikong/enterprise-knowledge-agent/pull/40)，用户确认已合并至 `main`。
+- 分支：`feat/storage-migration-preflight-d7b`；最终 Head SHA：`4f228ea6c98d558e9fbf70dc109f7dcd993935a9`。
+- Merge commit：`2e4a3ffd84bf31cbd93830ec86221ba7d1b65277`。
+- 新增 `backend/app/storage/migration_preflight.py`：只读检查数据库连通性、SQLite integrity_check、迁移相关表记录数、文档/Chunk/Embedding 状态、本地原始文件存在性、路径安全、文件大小和流式 SHA-256。
+- 识别孤儿 Chunk；缺少必需表、表不可读、孤儿 Chunk、源文件缺失/大小不匹配等情况会阻止迁移就绪。可选表缺失及需人工复核的 Chunk/Embedding 情况作为 warning。
+- PostgreSQL 查询使用 savepoint 隔离单条只读检查失败，避免一次查询错误使整个事务进入 aborted 状态。
+- 生成 JSON 与 Markdown 报告，区分 `complete`、`ready_for_migration`、blockers 和 warnings；CLI 在盘点不完整或存在 blocker 时以非零退出。
+- 新增 `backend/tests/test_migration_preflight.py`、PostgreSQL savepoint 集成测试及 `docs/MIGRATION_PREFLIGHT_D7B.md`。
+
+### 合并与验证状态
+- 用户于 2026-12-02 确认 PR #40 已合并。
+- 最终 PR Head SHA 为 `4f228ea6c98d558e9fbf70dc109f7dcd993935a9`，Merge commit 为 `2e4a3ffd84bf31cbd93830ec86221ba7d1b65277`。
+- 本次档案更新时尚未独立核实最终 Head SHA 对应的 GitHub Actions 全部检查结果，因此不在此记录 CI 全绿；应以 PR Checks / 对应 workflow run 为准。
+
+### 安全与操作边界
+- 预检工具只读，不执行数据库导出/导入，不访问 R2，不修改数据库、源文件或 Manifest。
+- 未读取 Render 真实生产数据，未连接 Neon 或 Cloudflare R2，未创建云资源或付费服务。
+- 未修改 Render 环境变量、线上配置或部署；未执行生产迁移。
+- 真实预检报告可能包含文档标识、文件名和文件 SHA-256，应保存在访问受控的位置，不提交到仓库。
+
+### 阶段结论与下一步
+- D7b 代码已合并；D7c（生产切换步骤、回滚方案和故障手册）待开始。
+- D7b 合并不代表生产预检已执行，也不代表可以开始生产迁移。连接真实 Neon/R2、读取/迁移生产数据、修改 Render 配置和部署仍需分别取得用户明确授权。
