@@ -401,3 +401,30 @@
 ### 下一步
 - D6a 已完成。下一阶段 D6b：实现 PostgreSQL 备份执行器，重点是安全调用 `pg_dump`、输出加密、SHA-256/大小校验、失败状态写回 Backup Manifest，以及可测试的备份目标存储接口。
 - D6b 仍先在本地/CI 与 PostgreSQL 测试容器中开发，不连接真实 Neon、不创建云资源、不执行生产备份、不修改 Render 配置、不部署；开始前先提交具体实施方案与分支/PR计划，等待用户确认。
+
+
+## 2026-12-02 — D6b PostgreSQL 备份执行器合并完成（PR #36）
+
+### 交付内容
+- PR #36：[PostgreSQL Backup Executor](https://github.com/dannisikong/enterprise-knowledge-agent/pull/36)，用户确认后已 Squash merge 至 `main`。
+- 分支：`feat/postgres-backup-d6b`；Head SHA：`4623f39fe087209649d068c30d9d0b5d49915275`。
+- Merge commit：`fdd7d22070be4fd50f56e5ada6a92656b2a67748`。
+- 新增 `backend/app/storage/postgres_backup.py`：调用 PostgreSQL `pg_dump` custom format，并将 stdout 流式传入 AES-256-GCM 加密；不在磁盘生成明文 dump。
+- 数据库密码通过权限为 0600 的短时 `PGPASSFILE` 传给 libpq；`pg_dump` 使用参数数组、`shell=False` 和最小化子进程环境，不继承 `DATABASE_URL` 或 `PGPASSWORD`，密码不进入命令参数、日志或 Backup Manifest。
+- 加密 artifact 记录 SHA-256、大小、加密算法和外部密钥引用，并写入 D6 Backup Manifest；新增认证解密能力供后续恢复流程使用。
+- 新增本地备份存储适配器，原子发布且拒绝覆盖已有 artifact；失败时写入安全错误码。
+- 新增 `backend/tests/test_postgres_backup.py` 与 `docs/POSTGRES_BACKUP_D6B.md`。
+
+### CI 验证
+- GitHub Actions Run #184（ID `46830406724`）：Backend tests **184 passed / 3 skipped**。
+- PostgreSQL 16 集成与备份往返测试 **8 passed**，包含真实 `pg_dump`、AES-GCM 解密和 `pg_restore --list` 检查。
+- Frontend tests、TypeScript typecheck 和 build 全部 success。
+
+### 边界与风险
+- D6b 只完成 PostgreSQL 数据库备份组件，不代表 D6 完整备份/恢复流程已完成；R2 对象备份、跨供应商副本、恢复与演练仍待 D6c/D6d。
+- 本地备份适配器用于开发/CI；尚未接入 Backblaze B2 或其他跨供应商目标。
+- 未连接真实 Neon/R2，未创建云资源或付费服务，未执行生产备份/恢复，未修改 Render 环境变量，未部署。
+- 加密密钥必须由用户在受保护的外部配置/密钥管理中保管，不能提交仓库或与备份放在同一位置；密钥丢失将导致备份无法解密。
+
+### 下一步
+- D6b 已完成代码合并与 CI 验证。下一阶段 D6c：实现 R2 对象增量备份、对象清单与 SHA-256 校验，并抽象跨供应商备份目标；继续只使用模拟/测试存储，不创建真实云资源、不执行生产备份、不修改 Render 配置、不部署。
