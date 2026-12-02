@@ -328,6 +328,8 @@ def backup_postgres_database(
         logger.error("PostgreSQL backup failed (%s).", type(error).__name__)
         raise BackupError("PostgreSQL backup failed.") from None
     finally:
+        if process is not None and process.stdout is not None:
+            process.stdout.close()
         Path(passfile_path).unlink(missing_ok=True)
         Path(encrypted_path).unlink(missing_ok=True)
 
@@ -344,6 +346,10 @@ def main() -> None:
         raise SystemExit("Database URL environment variable is not configured.")
     manifest_path = Path(args.manifest)
     manifest = BackupManifest.load(manifest_path) if manifest_path.exists() else BackupManifest.create(manifest_path)
+    if manifest.payload["status"] == "completed":
+        raise SystemExit("This backup manifest is already completed; create a new manifest for another run.")
+    if manifest.payload["status"] in {"partial", "failed"}:
+        raise SystemExit("This backup manifest is no longer resumable; create a new manifest for another run.")
     if manifest.payload["status"] == "pending":
         manifest.start()
     result = backup_postgres_database(
