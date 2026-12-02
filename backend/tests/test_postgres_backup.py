@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -117,7 +118,8 @@ def test_pg_dump_failure_is_recorded_without_leaking_stderr(tmp_path, monkeypatc
 
     assert manifest.payload["components"]["database"]["status"] == "failed"
     assert manifest.payload["errors"][-1]["code"] == "DATABASE_BACKUP_FAILED"
-    assert list((tmp_path / "backup").rglob("*.enc")) == [] if (tmp_path / "backup").exists() else True
+    if (tmp_path / "backup").exists():
+        assert list((tmp_path / "backup").rglob("*.enc")) == []
 
 
 def test_invalid_database_url_and_encryption_key_are_rejected(tmp_path):
@@ -162,17 +164,11 @@ def test_decryption_detects_tampered_ciphertext(tmp_path):
     assert not (tmp_path / "should-not-exist.dump").exists()
 
 
-@pytestmark = pytest.mark.skipif(
-    not os.getenv("DATABASE_URL", "").startswith(("postgres://", "postgresql://", "postgresql+psycopg://")),
-    reason="PostgreSQL integration database is not configured.",
-)
-
-
-def test_real_pg_dump_produces_authenticated_restorable_archive(tmp_path, monkeypatch):
+@def test_real_pg_dump_produces_authenticated_restorable_archive(tmp_path, monkeypatch):
+    if not os.getenv("DATABASE_URL", "").startswith(("postgres://", "postgresql://", "postgresql+psycopg://")):
+        pytest.skip("PostgreSQL integration database is not configured.")
     if not shutil.which("pg_dump") or not shutil.which("pg_restore"):
         pytest.skip("PostgreSQL client tools are not installed.")
-
-    import shutil
 
     database_url = os.environ["DATABASE_URL"]
     key = bytes(range(32))
