@@ -136,7 +136,7 @@ def test_backup_manifest_atomic_file_is_valid_json(tmp_path):
     manifest = BackupManifest.create(path)
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert payload["backup_id"] == manifest.backup_id
-    assert path.read_text(encoding="utf-8").endswith("\\n")
+    assert path.read_text(encoding="utf-8").endswith("\n")
 
 
 def test_backup_manifest_rejects_restart_after_completion(tmp_path):
