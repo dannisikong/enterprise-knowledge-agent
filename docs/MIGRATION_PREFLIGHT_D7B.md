@@ -9,7 +9,7 @@ This preflight command inventories a source database and the local original-uplo
 - Row counts for the same application tables used by the D3 migration bundle.
 - Required document/document-chunk table availability.
 - Document counts grouped by processing and embedding status.
-- Chunk counts, chunks without embeddings, and documents without chunks.
+- Chunk counts, orphan chunks, chunks without embeddings, and documents without chunks. Orphan chunks block migration readiness.
 - Original upload file existence, path containment, metadata size and streaming SHA-256.
 - Duplicate resolved object keys.
 
@@ -35,7 +35,7 @@ python -m app.storage.migration_preflight \\
   --source-dir ./data/uploads
 ```
 
-The command exits with status 2 when inventory is incomplete or blockers exist. Reports contain per-document IDs, object keys, sizes and SHA-256 values; store them in an access-controlled location and do not commit real production reports to Git.
+Failed per-table inventory queries are isolated with savepoints so PostgreSQL transactions remain usable and later checks can continue. The command exits with status 2 when inventory is incomplete or blockers exist. Reports contain per-document IDs, object keys, sizes and SHA-256 values; store them in an access-controlled location and do not commit real production reports to Git.
 
 ## Interpretation
 
