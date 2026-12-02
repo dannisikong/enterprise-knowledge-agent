@@ -128,13 +128,24 @@ def backup_r2_objects(
                 and isinstance(prior_artifact, str)
                 and destination.exists(prior_artifact)
             ):
-                current_objects[source_key] = {
-                    "size": source_size,
-                    "sha256": source_digest,
-                    "artifact_key": prior_artifact,
-                }
-                result["reused"] += 1
-                continue
+                try:
+                    with tempfile.TemporaryDirectory(prefix="eka-reuse-check-") as temporary:
+                        encrypted_prior = Path(temporary) / "prior.enc"
+                        plaintext_prior = Path(temporary) / "prior.object"
+                        destination.get_file(prior_artifact, encrypted_prior)
+                        decrypt_backup_file(encrypted_prior, plaintext_prior, key)
+                        prior_content = plaintext_prior.read_bytes()
+                    if len(prior_content) == source_size and _sha256(prior_content) == source_digest:
+                        current_objects[source_key] = {
+                            "size": source_size,
+                            "sha256": source_digest,
+                            "artifact_key": prior_artifact,
+                        }
+                        result["reused"] += 1
+                        continue
+                    logger.warning("Prior backup artifact checksum mismatch; recopying source object.")
+                except Exception as error:
+                    logger.warning("Prior backup artifact could not be verified; recopying (%s).", type(error).__name__)
 
             key_digest = hashlib.sha256(source_key.encode("utf-8")).hexdigest()
             artifact_key = f"{_OBJECT_PREFIX}{manifest.backup_id}/{key_digest}.enc"
