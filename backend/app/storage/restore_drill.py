@@ -229,8 +229,12 @@ def restore_r2_objects(
             snapshot = json.loads(plaintext_index.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError):
             raise RestoreError("Object snapshot index is invalid.") from None
-        if snapshot.get("format_version") != 1 or not isinstance(snapshot.get("objects"), dict):
-            raise RestoreError("Object snapshot index version or structure is unsupported.")
+        if (
+            snapshot.get("format_version") != 1
+            or snapshot.get("backup_id") != manifest.backup_id
+            or not isinstance(snapshot.get("objects"), dict)
+        ):
+            raise RestoreError("Object snapshot index version, backup ID, or structure is unsupported.")
         objects = snapshot["objects"]
         result["total"] = len(objects)
 
