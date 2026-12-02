@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import base64
 import hashlib
 import io
 import json
@@ -46,8 +45,11 @@ def _encrypt_bytes(content: bytes, key: bytes, destination: Path) -> tuple[int, 
 def _load_latest_index(
     destination: BackupArtifactStorage,
     key: bytes,
+    *,
+    prefix: str,
 ) -> dict[str, Any]:
-    candidates = destination.list_keys(_INDEX_PREFIX)
+    prefix_id = hashlib.sha256(prefix.encode("utf-8")).hexdigest()[:16]
+    candidates = destination.list_keys(f"{_INDEX_PREFIX}{prefix_id}/")
     candidates = [item for item in candidates if item.endswith(".json.enc")]
     for artifact_key in sorted(candidates, reverse=True):
         with tempfile.TemporaryDirectory(prefix="eka-object-index-") as temporary:
@@ -95,7 +97,7 @@ def backup_r2_objects(
     )
 
     try:
-        previous = _load_latest_index(destination, key)
+        previous = _load_latest_index(destination, key, prefix=prefix)
         source_keys = sorted(source.list(prefix))
     except Exception as error:
         manifest.record_component("objects", "failed", error_code="OBJECT_LIST_FAILED")
@@ -221,8 +223,9 @@ def backup_r2_objects(
         "source_prefix": prefix,
         "objects": current_objects,
     }
+    prefix_id = hashlib.sha256(prefix.encode("utf-8")).hexdigest()[:16]
     index_key = (
-        f"{_INDEX_PREFIX}{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}-"
+        f"{_INDEX_PREFIX}{prefix_id}/{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}-"
         f"{manifest.backup_id}.json.enc"
     )
     try:
