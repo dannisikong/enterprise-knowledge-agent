@@ -136,3 +136,41 @@ def test_markdown_report_contains_inventory_and_blockers():
     assert "Production migration preflight report" in markdown
     assert "source_file_missing" in markdown
     assert "| documents | 2 |" in markdown
+
+
+def test_preflight_detects_orphan_chunks_as_blocker(tmp_path):
+    db = tmp_path / "knowledge.db"
+    uploads = tmp_path / "uploads"
+    uploads.mkdir()
+    _database(db, [], [("orphan-1", "missing-document", None)])
+    connection = sqlite3.connect(db)
+    connection.row_factory = sqlite3.Row
+    report = inspect_migration_source(connection, uploads, sqlite_database_path=db)
+    connection.close()
+
+    assert report["documents"]["orphan_chunk_count"] == 1
+    assert report["ready_for_migration"] is False
+    assert "orphan_chunks_detected" in {item["code"] for item in report["blockers"]}
+
+
+def test_preflight_continues_after_missing_tables_without_aborting_connection(tmp_path):
+    db = tmp_path / "knowledge.db"
+    connection = sqlite3.connect(db)
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        "CREATE TABLE documents (id TEXT PRIMARY KEY, filename TEXT, size INTEGER, status TEXT)"
+    )
+    connection.execute(
+        "INSERT INTO documents (id, filename, size, status) VALUES ('doc-1', 'one.txt', 0, 'ready')"
+    )
+    connection.commit()
+    uploads = tmp_path / "uploads"
+    uploads.mkdir()
+
+    report = inspect_migration_source(connection, uploads, sqlite_database_path=db)
+    # A later statement must still work even though several inventory tables are absent.
+    assert connection.execute("SELECT 1").fetchone()[0] == 1
+    connection.close()
+
+    assert report["complete"] is False
+    assert any(item["table"] == "document_chunks" for item in report["database"]["missing_or_unreadable_tables"])
