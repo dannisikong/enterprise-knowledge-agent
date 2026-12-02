@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from app.schemas.model_config import ModelConfig, ModelTestResponse
 from app.admin_routes import router as admin_router
 from app.storage.object_storage import ObjectStorageError
+from app.storage.production_preflight import runtime_readiness, validate_production_configuration
 
 from app.services.document_service import (
     get_document_text,
@@ -55,6 +56,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    validate_production_configuration()
     initialize_storage()
     initialize_sessions()
     initialize_conversations()
@@ -209,6 +211,17 @@ async def test_model(config: ModelConfig, session: dict = Depends(require_sessio
 @app.get("/health", tags=["system"])
 async def health_check() -> dict[str, str]:
     return {"status": "ok", "service": "enterprise-knowledge-agent"}
+
+
+@app.get("/ready", tags=["system"])
+async def readiness_check() -> dict:
+    result = runtime_readiness(get_object_storage)
+    if not result["ready"]:
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "not_ready", "checks": result["checks"]},
+        )
+    return {"status": "ready", "checks": result["checks"]}
 
 
 @app.post("/documents", tags=["documents"])
