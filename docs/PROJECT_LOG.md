@@ -526,3 +526,27 @@
 
 ### 下一步
 - D7a 已完成。下一阶段 D7b：生产迁移预检、源数据清单、迁移前完整性检查与可审计报告；继续只做代码/文档/CI，不访问或迁移真实生产数据。
+
+
+## 2026-12-02 — D7b 生产迁移只读预检（开发中）
+
+### 当前进度
+- 已按用户确认创建独立分支 `feat/storage-migration-preflight-d7b`。
+- 新增 `backend/app/storage/migration_preflight.py`：只读检查数据库连通性、SQLite integrity_check、D3迁移涉及的表记录数、文档与Chunk数量、Embedding状态及本地原始文件存在性/大小/SHA-256。
+- 报告区分 inventory complete 与 ready_for_migration；缺失文件、大小不匹配、数据库/必需表检查失败会阻止迁移就绪，缺少Chunk/Embedding作为需人工复核的warning。
+- 新增自动化测试 `backend/tests/test_migration_preflight.py` 和操作说明 `docs/MIGRATION_PREFLIGHT_D7B.md`。
+- CLI只写入操作者指定的JSON/Markdown报告文件；不执行数据库导出/导入，不访问R2，不修改数据库、文件、Manifest或环境配置。
+- 已更新 Roadmap，记录 D7b 独立分支开发状态。
+
+### 当前验证状态
+- 尚未完成GitHub Actions CI验证，PR尚未创建。
+- 需重点验证 SQLite integrity_check、PostgreSQL连接兼容、缺失文件/大小不匹配阻断、Embedding/Chunk警告以及报告脱敏。
+
+### 安全与操作边界
+- 仅计划在本地测试数据库、临时文件夹和CI PostgreSQL服务中验证。
+- 不读取Render真实生产数据，不连接Neon或Cloudflare R2，不创建云资源或付费服务。
+- 不修改Render环境变量、线上配置或部署；不执行任何生产数据迁移。
+- 生产报告可能包含文档ID、文件名和SHA-256，真实报告应保存在访问受控位置，不提交到Git仓库。
+
+### 下一步
+- 完成代码审查和CI；全绿后创建PR供用户检查，未经用户确认不合并。
