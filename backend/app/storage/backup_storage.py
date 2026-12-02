@@ -91,23 +91,6 @@ class LocalBackupArtifactStorage:
         finally:
             temporary.unlink(missing_ok=True)
 
-    def list_keys(self, prefix: str) -> list[str]:
-        object_prefix = self._key(prefix.rstrip("/")) if prefix.rstrip("/") else (f"{self.prefix}/" if self.prefix else "")
-        paginator = self.client.get_paginator("list_objects_v2")
-        keys: list[str] = []
-        try:
-            for page in paginator.paginate(Bucket=self.bucket_name, Prefix=object_prefix):
-                for item in page.get("Contents", []):
-                    key = item.get("Key", "")
-                    if self.prefix:
-                        base = f"{self.prefix}/"
-                        if key.startswith(base):
-                            key = key[len(base):]
-                    keys.append(key)
-            return sorted(keys)
-        except (BotoCoreError, ClientError) as error:
-            self._raise("listing", error)
-
     def get_bytes(self, key: str) -> bytes:
         return self._path(key).read_bytes()
 
@@ -220,6 +203,23 @@ class S3CompatibleBackupStorage:
             self.client.put_object(Bucket=self.bucket_name, Key=self._key(key), Body=content)
         except (BotoCoreError, ClientError) as error:
             self._raise("upload", error)
+
+    def list_keys(self, prefix: str) -> list[str]:
+        object_prefix = self._key(prefix.rstrip("/")) if prefix.rstrip("/") else (f"{self.prefix}/" if self.prefix else "")
+        paginator = self.client.get_paginator("list_objects_v2")
+        keys: list[str] = []
+        try:
+            for page in paginator.paginate(Bucket=self.bucket_name, Prefix=object_prefix):
+                for item in page.get("Contents", []):
+                    key = item.get("Key", "")
+                    if self.prefix:
+                        base = f"{self.prefix}/"
+                        if key.startswith(base):
+                            key = key[len(base):]
+                    keys.append(key)
+            return sorted(keys)
+        except (BotoCoreError, ClientError) as error:
+            self._raise("listing", error)
 
     def get_bytes(self, key: str) -> bytes:
         try:
