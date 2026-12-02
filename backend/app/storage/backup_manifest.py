@@ -54,7 +54,7 @@ def _atomic_write(path: Path, payload: dict[str, Any]) -> None:
         # mkstemp creates a private file (0600 on supported platforms).
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
             json.dump(payload, stream, ensure_ascii=False, indent=2, sort_keys=True)
-            stream.write("\\n")
+            stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary_name, path)
