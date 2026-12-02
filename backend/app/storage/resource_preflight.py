@@ -30,6 +30,7 @@ def _https_endpoint(value: str) -> tuple[bool, str | None]:
             and parsed.password is None
             and not parsed.query
             and not parsed.fragment
+            and parsed.path in {"", "/"}
         )
         return valid, parsed.hostname.lower() if valid and parsed.hostname else None
     except (TypeError, ValueError):
@@ -151,13 +152,16 @@ def build_resource_preflight_report(environ: Mapping[str, str] | None = None) ->
         valid_backup_endpoint, backup_host = _https_endpoint(backup_endpoint)
         if not valid_backup_endpoint:
             _check(checks, "backup_endpoint", "blocked", "BACKUP_S3_ENDPOINT_URL must be a valid HTTPS URL without embedded credentials or query parameters.", ["BACKUP_S3_ENDPOINT_URL"])
-        elif source_host and backup_host == source_host:
-            _check(checks, "backup_isolation", "blocked", "Backup destination must use a different provider endpoint from the production R2 endpoint.")
+        elif source_host and (
+            backup_host == source_host
+            or (source_host.endswith(".r2.cloudflarestorage.com") and backup_host.endswith(".r2.cloudflarestorage.com"))
+        ):
+            _check(checks, "backup_isolation", "blocked", "Backup destination must not use the production R2 provider endpoint.")
         elif backup_bucket == bucket:
             _check(checks, "backup_isolation", "blocked", "Backup bucket must not be the same bucket as the production R2 bucket.")
         else:
             _check(checks, "backup_destination", "passed", "Independent S3-compatible backup destination variables are present.")
-            _check(checks, "backup_isolation", "passed", "Backup endpoint and bucket are distinct from the production R2 target.")
+            _check(checks, "backup_isolation", "passed", "Backup endpoint and bucket are not identical to the production R2 target; provider separation still requires external verification.")
     backup_prefix = env.get("BACKUP_S3_PREFIX", "").strip()
     if _valid_prefix(backup_prefix):
         _check(checks, "backup_prefix", "passed", "Backup object prefix is safe.")
