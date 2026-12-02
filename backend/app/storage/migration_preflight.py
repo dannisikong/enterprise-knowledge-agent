@@ -8,6 +8,8 @@ import sqlite3
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+
+from sqlalchemy import inspect
 from typing import Any
 
 from app.storage.database import (
@@ -31,16 +33,46 @@ def _sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
     return digest.hexdigest()
 
 
+def _run_readonly_query(connection, sql: str):
+    """Run an inventory query without poisoning the caller's transaction on failure."""
+    if getattr(connection, "dialect_name", None) == "postgresql":
+        with connection._connection.begin_nested():
+            return connection.execute(sql).fetchone()
+
+    connection.execute("SAVEPOINT migration_preflight_read")
+    try:
+        row = connection.execute(sql).fetchone()
+        connection.execute("RELEASE SAVEPOINT migration_preflight_read")
+        return row
+    except Exception:
+        connection.execute("ROLLBACK TO SAVEPOINT migration_preflight_read")
+        connection.execute("RELEASE SAVEPOINT migration_preflight_read")
+        raise
+
+
 def _table_inventory(connection) -> tuple[dict[str, int], list[dict[str, str]]]:
     counts: dict[str, int] = {}
     missing: list[dict[str, str]] = []
+    if getattr(connection, "dialect_name", None) == "postgresql":
+        inspector = inspect(connection._connection)
+        existing_tables = {table for table in TABLE_ORDER if inspector.has_table(table)}
+    else:
+        existing_tables = {
+            str(row["name"])
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+
     for table in TABLE_ORDER:
+        if table not in existing_tables:
+            counts[table] = 0
+            missing.append({"table": table, "issue": "table_missing"})
+            continue
         try:
-            row = connection.execute(f'SELECT COUNT(*) AS row_count FROM "{table}"').fetchone()
+            row = _run_readonly_query(connection, f'SELECT COUNT(*) AS row_count FROM "{table}"')
             counts[table] = int(row["row_count"])
         except Exception:
             counts[table] = 0
-            missing.append({"table": table, "issue": "table_missing_or_unreadable"})
+            missing.append({"table": table, "issue": "table_unreadable"})
     return counts, missing
 
 
@@ -66,6 +98,7 @@ def inspect_migration_source(
             "status_counts": {},
             "embedding_status_counts": {},
             "chunk_count": 0,
+            "orphan_chunk_count": 0,
             "chunks_without_embeddings": 0,
             "documents_without_chunks": 0,
             "files_verified": 0,
@@ -132,6 +165,25 @@ def inspect_migration_source(
             str(row["document_id"]): (int(row["chunk_count"]), int(row["embedded_count"] or 0))
             for row in chunk_rows
         }
+        try:
+            orphan_row = _run_readonly_query(
+                connection,
+                "SELECT COUNT(*) AS orphan_count FROM document_chunks c "
+                "LEFT JOIN documents d ON d.id = c.document_id WHERE d.id IS NULL",
+            )
+            orphan_count = int(orphan_row["orphan_count"])
+            report["documents"]["orphan_chunk_count"] = orphan_count
+            if orphan_count:
+                blockers.append({
+                    "code": "orphan_chunks_detected",
+                    "message": f"{orphan_count} chunk records reference documents that do not exist.",
+                })
+        except Exception as error:
+            report["complete"] = False
+            blockers.append({
+                "code": "orphan_chunk_check_failed",
+                "message": f"Orphan chunk check could not be completed ({type(error).__name__}).",
+            })
 
     source_root = Path(source_dir).expanduser().resolve()
     if not source_root.is_dir():
@@ -228,6 +280,7 @@ def render_markdown_report(report: dict[str, Any]) -> str:
         "",
         f"- Documents: {docs.get('total', 0)}",
         f"- Chunks: {docs.get('chunk_count', 0)}",
+        f"- Orphan chunks: {docs.get('orphan_chunk_count', 0)}",
         f"- Files verified: {docs.get('files_verified', 0)}",
         f"- Files missing: {docs.get('files_missing', 0)}",
         f"- Files with size mismatch: {docs.get('files_size_mismatch', 0)}",
