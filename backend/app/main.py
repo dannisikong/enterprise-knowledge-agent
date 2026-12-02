@@ -17,6 +17,7 @@ from app.storage.production_preflight import runtime_readiness, validate_product
 
 from app.services.document_service import (
     get_document_text,
+    get_object_storage,
     initialize_storage,
     list_documents,
     search_chunks,
