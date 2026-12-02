@@ -325,3 +325,23 @@ def test_s3_compatible_destination_requires_https_and_credentials():
             secret_access_key="secret",
             client=FakeS3Client(),
         )
+
+
+def test_incremental_indexes_are_isolated_by_source_prefix(tmp_path):
+    source = FakeObjectSource({
+        "docs/a.pdf": b"document",
+        "images/a.png": b"image",
+    })
+    destination = LocalBackupArtifactStorage(tmp_path / "offsite")
+    key = b"g" * 32
+
+    docs_manifest = _manifest(tmp_path / "docs.json")
+    docs = backup_r2_objects(source, destination, docs_manifest, prefix="docs/", encryption_key=key)
+    images_manifest = _manifest(tmp_path / "images.json")
+    images = backup_r2_objects(source, destination, images_manifest, prefix="images/", encryption_key=key)
+
+    docs_index = json.loads(_decrypt_index(destination, docs["index_key"], key).decode("utf-8"))
+    images_index = json.loads(_decrypt_index(destination, images["index_key"], key).decode("utf-8"))
+    assert set(docs_index["objects"]) == {"docs/a.pdf"}
+    assert set(images_index["objects"]) == {"images/a.png"}
+    assert docs["index_key"].split("/")[2] != images["index_key"].split("/")[2]
