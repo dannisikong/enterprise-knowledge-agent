@@ -502,3 +502,27 @@
 - 未读取、导出或迁移生产数据。
 - 未修改 Render 环境变量、线上配置或部署。
 - 本 PR 合并前不会更新线上存储模式；未来生产启用还需要单独授权。
+
+
+## 2026-12-02 — D7a 生产配置预检与就绪检查合并完成（PR #39）
+
+### 交付内容
+- PR #39：[feat(storage): add production preflight and readiness checks (D7a)](https://github.com/dannisikong/enterprise-knowledge-agent/pull/39)，已 Squash merge 至 `main`。
+- 分支：`feat/storage-cutover-preflight-d7a`；Head SHA：`ce50b4df1e9b09fcb14c650f72b33d76288180e3`。
+- Merge commit：`255f596150f157f1d4e7ada9a030d362ddc8c391`。
+- 生产模式（`APP_ENV=production` 或 `prod`）采用 fail-closed 配置校验：要求 PostgreSQL/TLS 与显式 R2 配置；本地开发/测试继续保留 SQLite/本地文件默认行为。
+- 保留 `GET /health` 作为进程存活检查，新增 `GET /ready` 检查数据库和对象存储依赖；R2 使用 HeadBucket 探测，响应只暴露安全状态，不返回凭证或 provider 原始异常。
+- 新增 `docs/PRODUCTION_STORAGE_PREFLIGHT_D7A.md` 和相关自动化测试。
+- Web 进程不要求持有独立备份目标凭证或备份加密密钥。
+
+### CI 验证
+- GitHub Actions [Run #200](https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/46838495484)：结论 success。
+- 合并前已核实 PR head SHA 与 CI 对应提交一致；Squash merge 成功。
+
+### 边界与风险
+- 未创建 Neon、Cloudflare R2 或独立备份资源；未连接真实 Neon/R2。
+- 未读取、导出或迁移生产数据；未修改 Render 环境变量或部署设置；未部署。
+- D7a 仅完成代码级配置预检与依赖就绪检查，不代表生产资源配置或线上验收完成。
+
+### 下一步
+- D7a 已完成。下一阶段 D7b：生产迁移预检、源数据清单、迁移前完整性检查与可审计报告；继续只做代码/文档/CI，不访问或迁移真实生产数据。
