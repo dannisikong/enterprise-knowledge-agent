@@ -144,20 +144,24 @@ def backup_r2_objects(
                 plaintext_path = Path(temporary) / "object.verify"
                 encrypted_size, encrypted_digest = _encrypt_bytes(content, key, encrypted_path)
 
+                stored_path = Path(temporary) / "stored.enc"
                 if destination.exists(artifact_key):
                     # Recover safely from a crash after upload but before manifest/index update.
-                    destination.get_file(artifact_key, Path(temporary) / "existing.enc")
-                    decrypt_backup_file(Path(temporary) / "existing.enc", plaintext_path, key)
-                    existing_content = plaintext_path.read_bytes()
-                    if _sha256(existing_content) != source_digest or len(existing_content) != source_size:
-                        raise BackupError("An existing backup artifact does not match its source object.")
+                    destination.get_file(artifact_key, stored_path)
                 else:
                     destination.put_file(artifact_key, encrypted_path, overwrite=False)
-                    destination.get_file(artifact_key, Path(temporary) / "readback.enc")
-                    decrypt_backup_file(Path(temporary) / "readback.enc", plaintext_path, key)
-                    verified_content = plaintext_path.read_bytes()
-                    if len(verified_content) != source_size or _sha256(verified_content) != source_digest:
-                        raise BackupError("Uploaded object failed checksum verification.")
+                    destination.get_file(artifact_key, stored_path)
+
+                decrypt_backup_file(stored_path, plaintext_path, key)
+                verified_content = plaintext_path.read_bytes()
+                if len(verified_content) != source_size or _sha256(verified_content) != source_digest:
+                    raise BackupError("Stored object failed checksum verification.")
+                encrypted_size = stored_path.stat().st_size
+                encrypted_hasher = hashlib.sha256()
+                with stored_path.open("rb") as stored_stream:
+                    while chunk := stored_stream.read(1024 * 1024):
+                        encrypted_hasher.update(chunk)
+                encrypted_digest = encrypted_hasher.hexdigest()
 
             manifest.record_artifact(
                 artifact_id=artifact_id,
