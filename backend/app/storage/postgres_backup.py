@@ -130,7 +130,6 @@ def _connection_options(database_url: str) -> tuple[list[str], dict[str, str], s
         "--port", port,
         "--username", username,
         "--dbname", database,
-        "--file", "-",
     ]
     libpq_environment: dict[str, str] = {}
     for option in ("sslmode", "sslcert", "sslkey", "sslrootcert", "application_name", "connect_timeout"):
