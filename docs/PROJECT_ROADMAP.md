@@ -1,6 +1,6 @@
 # Enterprise Knowledge Agent — Project Roadmap
 
-> 本文档是项目待办与阶段状态的唯一事实来源。最后更新：2026-12-01  
+> 本文档是项目待办与阶段状态的唯一事实来源。最后更新：2026-12-02  
 > 状态只反映已核实的代码/交付进度；代码合并不等于线上部署或验收。
 
 ## 状态定义
@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：持久化存储方案与实施 | 进行中（D1–D5b 部分完成；PR #33 已合并，尚未连接真实 Neon/R2 或迁移生产数据） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；数据库迁移基础和 R2 适配代码已合并，后续按 D5–D7 推进 |
-| P0 | E：PR #15–#33 线上部署与验收 | 待验收 | PR #15–#31 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：持久化存储方案与实施 | 进行中（D1–D5c 已完成代码合并；尚未连接真实 Neon/R2 或迁移生产数据） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；数据库迁移、R2 适配、文件迁移和对账工具已合并，后续进入 D6–D7 |
+| P0 | E：PR #15–#34 线上部署与验收 | 待验收 | PR #15–#31 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 评估结果补齐与对比 | 进行中 | Keyword 结果已记录；Vector/Hybrid 完整结果需补齐 |
 | P1 | 答案质量评估集与忠实度评估 | 待开始 | 补充答案正确性、证据支持度、引用有效性等指标 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -77,7 +77,9 @@
 | D2b | `feat/postgres-business-compat-d2` | 核心业务服务跨数据库适配、SQLite/PostgreSQL SQL 兼容、PostgreSQL 16 CI 集成测试 | 已完成（PR #29 已合并；尚未连接 Neon 或迁移生产数据） |
 | D3 | `feat/postgres-migrations-d3` | Alembic schema migration、SQLite 导出/导入、数据完整性校验 | 已完成（PR #30 已合并；尚未迁移生产数据） |
 | D4 | `feat/r2-object-storage-d4` | R2 S3-compatible 实现、对象权限隔离、失败补偿与文件迁移支持 | 已完成（PR #31 已合并；尚未创建 R2 Bucket、连接真实 R2 或迁移线上文件） |
-| D5a | `feat/migration-manifest-d5` | 版本化迁移 Manifest、原子持久化、数据库阶段状态、对象迁移记录与流式 SHA-256 | 已完成（PR #32 已合并；仅基础框架） |\n| D5b | `feat/r2-file-migration-d5b` | 本地文件到 R2 迁移、SHA-256 校验、幂等上传与断点续传 | 已完成（PR #33 已合并；未连接真实 R2、未迁移生产文件） |\n| D5c | `feat/migration-reconciliation-d5` | 数据库/对象对账、孤儿对象与缺失文件报告、失败恢复与完整迁移验收 | 待开始 |
+| D5a | `feat/migration-manifest-d5` | 版本化迁移 Manifest、原子持久化、数据库阶段状态、对象迁移记录与流式 SHA-256 | 已完成（PR #32 已合并；仅基础框架） |
+| D5b | `feat/r2-file-migration-d5b` | 本地文件到 R2 迁移、SHA-256 校验、幂等上传与断点续传 | 已完成（PR #33 已合并；未连接真实 R2、未迁移生产文件） |
+| D5c | `feat/storage-reconciliation-d5c` | 数据库/对象对账、孤儿对象与缺失文件报告、失败恢复与完整迁移验收 | 已完成（PR #34 已合并；尚未连接真实 R2/Neon） |
 | D6 | `feat/backup-recovery-d6` | PostgreSQL 与对象文件独立备份、加密、保留策略、校验和恢复演练 | 待开始 |
 | D7 | `feat/storage-cutover-d7` | 生产切换手册、环境变量说明、健康检查、回滚与故障手册；仅准备，不自动部署 | 待开始 |
 
@@ -88,7 +90,7 @@
 - 至少一个加密备份副本放在 Cloudflare 之外或用户控制的离线存储；同账号第二个 R2 bucket 不视为跨供应商备份。
 - 每月进行恢复演练。
 
-**当前 D1–D5b 边界**：
+**当前 D1–D5c 边界**：
 - 已有统一 SQLite 连接工厂，现有 sqlite3 行为保持兼容。
 - 已有 ObjectStorage Protocol（put/get/delete/list）和 LocalObjectStorage，文档上传、解析、删除及过期会话清理已走存储抽象。
 - D2 已引入 SQLAlchemy 2.x、psycopg 3、DATABASE_URL 解析、PostgreSQL 连接池与 pre-ping；保留本地 SQLite/sqlite3 服务行为。
@@ -98,8 +100,15 @@
 - D3 迁移工具已在 CI 的 SQLite 与 PostgreSQL 16 环境验证，但尚未连接 Neon 实例，也未迁移生产历史数据或验证生产环境；导出包不包含上传的原始文件，原始文件迁移由 D5 处理。
 - D4（PR #31）新增基于 boto3 的 Cloudflare R2 S3-compatible 适配器，保留 LocalObjectStorage 默认实现；R2 仅在显式配置 `STORAGE_BACKEND=r2` 时启用。支持私有 Bucket 使用方式、安全随机文档 Key、HTTPS endpoint 校验、上传/下载/删除/exists/分页 list、provider 错误脱敏、上传失败补偿和对象存储故障下的清理容错。
 - D4 CI：后端 152 passed / 2 skipped，PostgreSQL 16 集成 2 passed，前端测试/typecheck/build 全部通过。测试使用 fake S3 client，不访问真实 Cloudflare 服务。
-- D4 未创建 Bucket/API Token、未迁移现有对象、未修改 Render 环境变量、未部署；对象孤儿清单/核对和批量迁移仍留待 D5。\n- D5a（PR #32）新增版本化 JSON MigrationManifest，支持原子写入、状态恢复、数据库导出/导入验证记录、对象迁移明细和错误记录；新增流式 SHA-256 文件计算。Manifest 不保存连接凭证或签名 URL。\n- PR #32 已合并，merge commit `4d871eda609eae5c45dfc6da24573c0d5b75ac98`。该 PR 只完成 D5 的基础记录框架，尚未实现 R2 文件批量传输、完整迁移编排、断点续传执行器或迁移后对账；D5 整体仍进行中。\n- PR #32 未创建 Neon/R2 资源、未迁移生产数据、未修改 Render 环境变量、未部署。
+- D4 未创建 Bucket/API Token、未迁移现有对象、未修改 Render 环境变量、未部署；对象孤儿清单/核对和批量迁移仍留待 D5。
+- D5a（PR #32）新增版本化 JSON MigrationManifest，支持原子写入、状态恢复、数据库导出/导入验证记录、对象迁移明细和错误记录；新增流式 SHA-256 文件计算。Manifest 不保存连接凭证或签名 URL。
+- PR #32 已合并，merge commit `4d871eda609eae5c45dfc6da24573c0d5b75ac98`。该 PR 只完成 D5 的基础记录框架，尚未实现 R2 文件批量传输、完整迁移编排、断点续传执行器或迁移后对账；D5 整体仍进行中。
+- PR #32 未创建 Neon/R2 资源、未迁移生产数据、未修改 Render 环境变量、未部署。
 - D1/D2 均未创建 Neon/R2 资源、迁移生产数据、修改 Render 配置或部署。
+
+- D5c（PR #34）新增只读对账服务与 CLI，比较数据库文档元数据、对象存储清单/内容及可选迁移 Manifest；识别 missing_object、orphan_object、size_mismatch、checksum_mismatch、manifest_missing、manifest_unverified、verification_error，并生成 JSON/Markdown 报告。对象列表失败时不推断孤儿对象；报告 complete=false 时不得视为对账通过。该工具不修改数据库、对象或 Manifest，不自动修复/删除。
+- PR #34 merge commit：`37540b657ce901f173ce875f790a47ee890e416c`。修复提交 `4241af4724e958107855bce0f4d5e74aac12a331` 对应 GitHub Actions run #173（ID `46793076447`）：Backend tests、PostgreSQL Alembic/integration tests、Frontend tests、typecheck/build 全部 success。
+- D1–D5c 均已完成代码合并与 CI 验证，但尚未连接真实 Neon/R2、未创建生产资源、未迁移生产数据、未修改 Render 环境变量、未部署。
 
 **待办**：
 - [x] 确定 Neon PostgreSQL + Cloudflare R2 方案及备份/恢复设计方向。
@@ -109,7 +118,10 @@
 - [ ] 在 D3/D7 之后按授权连接 Neon，执行迁移演练和生产环境验证。
 - [x] 建立 Alembic schema migration 与 SQLite 数据导出/导入及完整性校验工具（D3 PR #30；尚未迁移生产数据）。
 - [x] 完成 R2 对象存储适配（D4 PR #31；仅代码和 fake-client CI 验证，未连接真实 R2）。
-- [x] 建立迁移 Manifest 与流式 SHA-256 基础能力（D5a PR #32；不代表 D5 整体完成）。\n- [ ] 完成 R2 文件迁移、断点续传、幂等和迁移后对账（D5b–D5c）。\n- [ ] 完成独立备份与恢复机制（D6）。
+- [x] 建立迁移 Manifest 与流式 SHA-256 基础能力（D5a PR #32；不代表 D5 整体完成）。
+- [x] 完成本地文件到 R2 迁移执行器及 SHA-256 校验（D5b PR #33；尚未迁移生产文件）。
+- [x] 完成数据库与对象存储只读对账及 JSON/Markdown 报告（D5c PR #34；尚未连接真实 R2/Neon）。
+- [ ] 完成独立备份与恢复机制（D6）。
 - [ ] 完成切换与回滚准备，并在另行授权后执行生产迁移（D7）。
 
 ## 阶段 E：部署与线上验收
