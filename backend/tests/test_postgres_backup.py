@@ -74,7 +74,7 @@ def test_postgres_backup_encrypts_streams_and_records_manifest(tmp_path, monkeyp
     assert "p@ss:word" not in " ".join(calls["command"])
     assert calls["env"]["PGSSLMODE"] == "require"
     assert calls["passfile_mode"] == 0o600
-    assert "db.example.test:5433:knowledge:backup-user:p\\@ss\\:word" in calls["passfile"]
+    assert "db.example.test:5433:knowledge:backup-user:p@ss\\:word" in calls["passfile"]
 
     restored_dump = tmp_path / "restored.dump"
     decrypt_backup_file(encrypted_path, restored_dump, key)
