@@ -92,7 +92,7 @@ def test_reconciliation_detects_size_and_checksum_mismatch(tmp_path):
     connection = _connection()
     connection.execute("INSERT INTO documents VALUES (?, ?, ?)", ("doc-3", "file.pdf", len(expected)))
     manifest = _manifest(tmp_path, "doc-3", expected)
-    report = reconcile_storage(connection, MemoryStorage({"doc-3.pdf": b"tampered"}), manifest)
+    report = reconcile_storage(connection, MemoryStorage({"doc-3.pdf": b"tamper"}), manifest)
     issues = report["items"][0]["issues"]
     assert "size_mismatch" in issues
     assert "checksum_mismatch" in issues
