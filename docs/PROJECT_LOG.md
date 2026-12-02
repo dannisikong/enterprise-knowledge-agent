@@ -615,3 +615,26 @@
 - D7c Runbook 已完成代码/文档合并。
 - D7d：线上验收清单、自动化冒烟测试和演练报告，开始前先提交详细方案与分支/PR计划，等待用户确认。
 - 真实云资源创建、生产预检/备份/迁移、Render 配置变更和部署仍需分别取得明确授权。
+
+
+## 2026-12-02 — D7d 存储切换验收与演练报告（开发中）
+
+### 当前进度
+- 已创建独立分支 `feat/storage-cutover-acceptance-d7d`。
+- 新增存储切换验收清单 `docs/STORAGE_CUTOVER_ACCEPTANCE_D7D.md`，明确切换前 Go/No-Go、切换后只读冒烟检查、写入验收需单独授权及失败处理。
+- 新增演练报告模板 `docs/STORAGE_CUTOVER_DRILL_D7D.md`。
+- 新增演练报告生成模块，输出 JSON/Markdown，记录 run_id、commit SHA、环境、时间、检查结果、passed/failed/skipped、blockers 和 overall_status。
+- 新增 Fake R2 对象生命周期测试，覆盖 bucket access、put/get/exists/list/delete；复用既有生产配置、/ready 和 PostgreSQL 16 集成测试。
+- CI 新增独立演练报告 job，汇总后端测试、PostgreSQL 集成和前端检查结果，并上传保留 14 天的 Artifact。
+
+### 验证状态
+- 当前分支代码尚未通过 GitHub Actions 验证；PR 尚未创建。
+- 本地/CI 使用 fake R2 与临时 PostgreSQL，不连接真实 Neon/R2。
+- 待 CI 核实报告生成、上传步骤以及所有测试结果。
+
+### 安全边界
+- 未创建 Neon/R2/B2 等资源。
+- 未读取 Render 生产数据库或文件。
+- 未执行生产数据迁移、生产备份或线上冒烟测试。
+- 未修改 Render 环境变量、线上配置或部署。
+- 不自动执行生产写入、上传或删除测试。
