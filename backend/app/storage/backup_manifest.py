@@ -17,7 +17,7 @@ COMPONENTS = {"database", "objects"}
 ARTIFACT_STATUSES = {"pending", "encrypted", "failed"}
 DEFAULT_RETENTION_POLICY = {"daily": 7, "weekly": 4, "monthly": 3}
 _SECRET_PATTERN = re.compile(
-    r"(?i)(password|passwd|secret|access[_-]?key|api[_-]?key|token)\\s*[:=]"
+    r"(?i)(password|passwd|secret|access[_-]?key|api[_-]?key|token)\s*[:=]"
 )
 
 
@@ -29,7 +29,7 @@ def _safe_text(value: str, label: str, *, max_length: int = 1024) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > max_length:
         raise ValueError(f"Invalid {label}.")
     normalized = value.strip()
-    if "://" in normalized or "\\n" in normalized or "\\r" in normalized:
+    if "://" in normalized or "\n" in normalized or "\r" in normalized:
         raise ValueError(f"Invalid {label}.")
     if _SECRET_PATTERN.search(normalized):
         raise ValueError(f"Secret-like values are not allowed in {label}.")
