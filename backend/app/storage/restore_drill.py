@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -278,8 +279,18 @@ def run_restore_drill(
     encryption_key: bytes | None = None,
 ) -> dict[str, Any]:
     """Restore both backup components and report success only after both verify."""
+    started_at = datetime.now(timezone.utc)
+    try:
+        backup_created_at = datetime.fromisoformat(manifest.payload["created_at"])
+        if backup_created_at.tzinfo is None:
+            backup_created_at = backup_created_at.replace(tzinfo=timezone.utc)
+        backup_age_seconds = max(0.0, (started_at - backup_created_at).total_seconds())
+    except (KeyError, TypeError, ValueError):
+        backup_age_seconds = None
     report: dict[str, Any] = {
         "backup_id": manifest.backup_id,
+        "started_at": started_at.isoformat(),
+        "backup_age_seconds_at_restore_start": backup_age_seconds,
         "status": "failed",
         "database": {"status": "not_started"},
         "objects": {"status": "not_started"},
@@ -300,6 +311,9 @@ def run_restore_drill(
     except Exception as error:
         report["objects"] = {"status": "failed", "reason": "object_restore_failed"}
         logger.error("Object restore drill failed (%s).", type(error).__name__)
+    finished_at = datetime.now(timezone.utc)
+    report["finished_at"] = finished_at.isoformat()
+    report["duration_seconds"] = round((finished_at - started_at).total_seconds(), 3)
     if report["database"].get("status") == "completed" and report["objects"].get("status") == "completed":
         report["status"] = "completed"
     elif report["database"].get("status") != "not_started" or report["objects"].get("status") != "not_started":
