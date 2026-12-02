@@ -16,7 +16,7 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：持久化存储方案与实施 | 进行中（D1–D7c 已完成代码/文档合并；D7d 验收与演练报告开发中；尚未连接真实 Neon/R2/B2 或执行生产备份/迁移） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；生产配置预检与就绪检查已合并，后续进入 D7c–D7d |
+| P0 | D：持久化存储方案与实施 | 进行中（D1–D7d 已完成代码/文档合并；尚未连接真实 Neon/R2/B2 或执行生产备份/迁移） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；生产配置预检与就绪检查已合并，D7c Runbook 与 D7d 验收/演练报告均已合并 |
 | P0 | E：PR #15–#40 线上部署与验收 | 待验收 | PR #15–#40 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 评估结果补齐与对比 | 进行中 | Keyword 结果已记录；Vector/Hybrid 完整结果需补齐 |
 | P1 | 答案质量评估集与忠实度评估 | 待开始 | 补充答案正确性、证据支持度、引用有效性等指标 |
@@ -87,7 +87,7 @@
 | D7a | `feat/storage-cutover-preflight-d7a` | 生产配置 fail-closed 校验、`/ready` 数据库与对象存储依赖检查、自动化测试 | 已完成（PR #39 已合并；尚未连接真实 Neon/R2 或部署） |
 | D7b | `feat/storage-migration-preflight-d7b` | 生产迁移预检、数据清单和迁移报告 | 已完成（PR #40 已合并；未执行生产预检） |
 | D7c | `feat/storage-cutover-runbook-d7c` | 生产切换步骤、回滚方案和故障手册 | 已完成（PR #41 已合并；仅文档，未执行生产切换） |
-| D7d | `feat/storage-cutover-acceptance-d7d` | 线上验收清单、自动化冒烟测试和演练报告 | 进行中（独立分支开发；未执行生产验收） |
+| D7d | `feat/storage-cutover-acceptance-d7d` | 线上验收清单、自动化冒烟测试和演练报告 | 已完成（PR #42 已合并；未执行生产验收） |
 
 **备份与恢复目标（初始值，需通过演练验证）**：
 - RPO 24 小时，RTO 4 小时。
@@ -96,7 +96,7 @@
 - 至少一个加密备份副本放在 Cloudflare 之外或用户控制的离线存储；同账号第二个 R2 bucket 不视为跨供应商备份。
 - 每月进行恢复演练。
 
-**当前 D1–D6d 边界**：
+**当前 D1–D7d 边界**：
 - 已有统一 SQLite 连接工厂，现有 sqlite3 行为保持兼容。
 - 已有 ObjectStorage Protocol（put/get/delete/list）和 LocalObjectStorage，文档上传、解析、删除及过期会话清理已走存储抽象。
 - D2 已引入 SQLAlchemy 2.x、psycopg 3、DATABASE_URL 解析、PostgreSQL 连接池与 pre-ping；保留本地 SQLite/sqlite3 服务行为。
