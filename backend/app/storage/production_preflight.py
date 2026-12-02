@@ -30,7 +30,7 @@ def validate_production_configuration() -> None:
     errors: list[str] = []
     configured_database_url = os.getenv("DATABASE_URL", "").strip()
     if not configured_database_url:
-        errors.append("DATABASE_URL is required in production.")
+        errors.append("DATABASE_URL is required in production and must point to PostgreSQL.")
     else:
         try:
             parsed = make_url(get_database_url())
