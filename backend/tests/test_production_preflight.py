@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import pytest
+from fastapi.testclient import TestClient
 
+from app import main
 from app.storage import production_preflight
 from app.storage.object_storage import LocalObjectStorage, R2ObjectStorage
 
@@ -108,7 +110,7 @@ def test_runtime_readiness_passes_when_both_dependencies_are_healthy(monkeypatch
     }
 
 
-def test_r2_readiness_checks_bucket_access(monkeypatch):
+def test_r2_readiness_checks_bucket_access():
     class FakeClient:
         def __init__(self):
             self.called_with = None
@@ -127,3 +129,54 @@ def test_r2_readiness_checks_bucket_access(monkeypatch):
 
     assert production_preflight.check_object_storage(storage) is True
     assert client.called_with == {"Bucket": "private-bucket"}
+
+
+
+def test_ready_endpoint_returns_503_when_dependency_is_unavailable(monkeypatch):
+    monkeypatch.setattr(main, "validate_production_configuration", lambda: None)
+    monkeypatch.setattr(main, "initialize_storage", lambda: None)
+    monkeypatch.setattr(main, "initialize_sessions", lambda: None)
+    monkeypatch.setattr(main, "initialize_conversations", lambda: None)
+    monkeypatch.setattr(main, "cleanup_expired_data", lambda: None)
+    monkeypatch.setattr(
+        main,
+        "runtime_readiness",
+        lambda _factory: {
+            "ready": False,
+            "checks": {"database": "ok", "object_storage": "failed"},
+        },
+    )
+
+    with TestClient(main.app) as client:
+        response = client.get("/ready")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == {
+        "status": "not_ready",
+        "checks": {"database": "ok", "object_storage": "failed"},
+    }
+
+
+def test_ready_endpoint_returns_200_when_dependencies_are_healthy(monkeypatch):
+    monkeypatch.setattr(main, "validate_production_configuration", lambda: None)
+    monkeypatch.setattr(main, "initialize_storage", lambda: None)
+    monkeypatch.setattr(main, "initialize_sessions", lambda: None)
+    monkeypatch.setattr(main, "initialize_conversations", lambda: None)
+    monkeypatch.setattr(main, "cleanup_expired_data", lambda: None)
+    monkeypatch.setattr(
+        main,
+        "runtime_readiness",
+        lambda _factory: {
+            "ready": True,
+            "checks": {"database": "ok", "object_storage": "ok"},
+        },
+    )
+
+    with TestClient(main.app) as client:
+        response = client.get("/ready")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ready",
+        "checks": {"database": "ok", "object_storage": "ok"},
+    }
