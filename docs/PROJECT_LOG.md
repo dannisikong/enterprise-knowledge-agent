@@ -376,3 +376,28 @@
 ### 下一步
 - D6：独立备份与恢复机制。覆盖 PostgreSQL 备份、R2 对象备份/清单、加密、跨供应商副本、保留策略、完整性校验和恢复演练。
 - D6 仍先做代码、文档与 CI；不创建云资源、不执行生产备份、不修改 Render 配置、不部署。开始前先提交实施方案和分支/PR计划，等待用户确认。
+
+
+## 2026-12-02 — D6a 备份 Manifest 基础框架合并完成（PR #35）
+
+### 交付内容
+- PR #35：[`feat(storage): add backup manifest foundation (D6a)`](https://github.com/dannisikong/enterprise-knowledge-agent/pull/35)，用户确认后已合并至 `main`。
+- 分支：`feat/backup-manifest-d6a`；Head SHA：`07d9828de0b36ca4ef85d813852110e66bd4580e`。
+- Merge commit：`520690a539ee20dec5e09c56543d721397ffb86c`。
+- 新增 `backend/app/storage/backup_manifest.py`：版本化 `BackupManifest`，独立于 D5 Migration Manifest，记录单次备份任务的 backup_id、时间、状态、来源/目标标识、数据库/对象组件状态、artifact 数量、文件位置/大小/SHA-256、加密状态、外部 key reference、保留策略和安全错误码。
+- 支持 create/load/start、组件和 artifact 状态更新、加密元数据记录、错误记录与 finish 汇总；JSON 文件通过临时文件、flush/fsync 和原子替换写入。
+- 备份完成状态要求数据库和对象组件均完成、整体加密状态为 encrypted，且所有 artifact 均已加密；未满足时按进度标记 partial 或 failed。
+- 新增 `backend/tests/test_backup_manifest.py` 与 `docs/BACKUP_MANIFEST_D6A.md`。
+
+### CI 验证
+- GitHub Actions run [46801612020](https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/46801612020)（Run #177）：Backend tests、PostgreSQL Alembic/integration tests、Frontend tests、Frontend typecheck/build 全部 success。
+- 测试覆盖创建/加载/续接、加密 artifact、completed/partial/failed、凭证/URL 拦截、SHA-256/保留策略校验、原子 JSON 输出及已完成任务不可重启。
+
+### 边界与风险
+- 本 PR 仅实现备份元数据与生命周期记录；不执行 `pg_dump`、R2 读取/上传、加密、保留策略删除或恢复。
+- Manifest 不保存数据库连接 URL、访问凭证或加密密钥材料；只记录安全标识和外部 key reference。
+- 未创建 Neon/R2/B2 等云资源，未执行生产备份或数据迁移，未修改 Render 环境变量，未部署。
+
+### 下一步
+- D6a 已完成。下一阶段 D6b：实现 PostgreSQL 备份执行器，重点是安全调用 `pg_dump`、输出加密、SHA-256/大小校验、失败状态写回 Backup Manifest，以及可测试的备份目标存储接口。
+- D6b 仍先在本地/CI 与 PostgreSQL 测试容器中开发，不连接真实 Neon、不创建云资源、不执行生产备份、不修改 Render 配置、不部署；开始前先提交具体实施方案与分支/PR计划，等待用户确认。
