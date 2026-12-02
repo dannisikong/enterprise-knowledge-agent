@@ -22,6 +22,7 @@ class BackupArtifactStorage(Protocol):
     def put_bytes(self, key: str, content: bytes, *, overwrite: bool = False) -> None: ...
     def get_bytes(self, key: str) -> bytes: ...
     def exists(self, key: str) -> bool: ...
+    def list_keys(self, prefix: str) -> list[str]: ...
 
 
 def _validate_key(key: str) -> str:
@@ -90,11 +91,35 @@ class LocalBackupArtifactStorage:
         finally:
             temporary.unlink(missing_ok=True)
 
+    def list_keys(self, prefix: str) -> list[str]:
+        object_prefix = self._key(prefix.rstrip("/")) if prefix.rstrip("/") else (f"{self.prefix}/" if self.prefix else "")
+        paginator = self.client.get_paginator("list_objects_v2")
+        keys: list[str] = []
+        try:
+            for page in paginator.paginate(Bucket=self.bucket_name, Prefix=object_prefix):
+                for item in page.get("Contents", []):
+                    key = item.get("Key", "")
+                    if self.prefix:
+                        base = f"{self.prefix}/"
+                        if key.startswith(base):
+                            key = key[len(base):]
+                    keys.append(key)
+            return sorted(keys)
+        except (BotoCoreError, ClientError) as error:
+            self._raise("listing", error)
+
     def get_bytes(self, key: str) -> bytes:
         return self._path(key).read_bytes()
 
     def exists(self, key: str) -> bool:
         return self._path(key).is_file()
+
+    def list_keys(self, prefix: str) -> list[str]:
+        _validate_key(prefix.rstrip("/"))
+        root = self._path(prefix.rstrip("/")) if prefix.rstrip("/") else self.root
+        if not root.exists():
+            return []
+        return sorted(path.relative_to(self.root).as_posix() for path in root.rglob("*") if path.is_file())
 
 
 class S3CompatibleBackupStorage:
