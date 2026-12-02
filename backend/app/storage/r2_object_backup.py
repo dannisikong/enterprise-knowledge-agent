@@ -205,16 +205,22 @@ def backup_r2_objects(
         f"{_INDEX_PREFIX}{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}-"
         f"{manifest.backup_id}.json.enc"
     )
-    with tempfile.TemporaryDirectory(prefix="eka-object-index-write-") as temporary:
-        encrypted_index = Path(temporary) / "index.json.enc"
-        plaintext_index = Path(temporary) / "index.json"
-        index_bytes = (json.dumps(snapshot, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
-        encrypted_size, encrypted_digest = _encrypt_bytes(index_bytes, key, encrypted_index)
-        destination.put_file(index_key, encrypted_index, overwrite=False)
-        destination.get_file(index_key, Path(temporary) / "index-readback.enc")
-        decrypt_backup_file(Path(temporary) / "index-readback.enc", plaintext_index, key)
-        if plaintext_index.read_bytes() != index_bytes:
-            raise BackupError("Object backup index failed checksum verification.")
+    try:
+        with tempfile.TemporaryDirectory(prefix="eka-object-index-write-") as temporary:
+            encrypted_index = Path(temporary) / "index.json.enc"
+            plaintext_index = Path(temporary) / "index.json"
+            index_bytes = (json.dumps(snapshot, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+            encrypted_size, encrypted_digest = _encrypt_bytes(index_bytes, key, encrypted_index)
+            destination.put_file(index_key, encrypted_index, overwrite=False)
+            destination.get_file(index_key, Path(temporary) / "index-readback.enc")
+            decrypt_backup_file(Path(temporary) / "index-readback.enc", plaintext_index, key)
+            if plaintext_index.read_bytes() != index_bytes:
+                raise BackupError("Object backup index failed checksum verification.")
+    except Exception as error:
+        manifest.record_component("objects", "failed", error_code="OBJECT_INDEX_FAILED")
+        manifest.add_error(stage="r2_object_index", code="OBJECT_INDEX_FAILED")
+        logger.error("Object backup index publication failed (%s).", type(error).__name__)
+        raise BackupError("Object backup index publication failed.") from None
 
     index_digest = hashlib.sha256(index_bytes).hexdigest()
     manifest.record_artifact(
