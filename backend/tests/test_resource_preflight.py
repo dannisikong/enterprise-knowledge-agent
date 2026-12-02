@@ -82,6 +82,17 @@ def test_backup_destination_must_be_independent_from_r2():
     assert "backup_isolation" in blockers
 
 
+def test_backup_destination_on_another_r2_account_is_not_independent():
+    environment = _valid_environment()
+    environment["BACKUP_S3_ENDPOINT_URL"] = "https://different-account.r2.cloudflarestorage.com"
+    environment["BACKUP_S3_BUCKET"] = "separate-bucket"
+
+    report = build_resource_preflight_report(environment)
+    blockers = {item["id"] for item in report["checks"] if item["status"] == "blocked"}
+
+    assert "backup_isolation" in blockers
+
+
 def test_backup_configuration_is_required_for_full_resource_readiness():
     environment = _valid_environment()
     del environment["BACKUP_S3_SECRET_ACCESS_KEY"]
