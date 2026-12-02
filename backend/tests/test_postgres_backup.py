@@ -164,7 +164,7 @@ def test_decryption_detects_tampered_ciphertext(tmp_path):
     assert not (tmp_path / "should-not-exist.dump").exists()
 
 
-@def test_real_pg_dump_produces_authenticated_restorable_archive(tmp_path, monkeypatch):
+def test_real_pg_dump_produces_authenticated_restorable_archive(tmp_path, monkeypatch):
     if not os.getenv("DATABASE_URL", "").startswith(("postgres://", "postgresql://", "postgresql+psycopg://")):
         pytest.skip("PostgreSQL integration database is not configured.")
     if not shutil.which("pg_dump") or not shutil.which("pg_restore"):
