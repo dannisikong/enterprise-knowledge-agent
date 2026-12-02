@@ -25,6 +25,8 @@ from pathlib import Path
 from sqlalchemy import create_engine, inspect, text
 
 from app.storage.schema import metadata
+from app.storage.database import connect_database_compat
+from app.storage.migration_preflight import _run_readonly_query
 from app.storage.sqlite_migration import export_sqlite_database, import_bundle
 
 
@@ -147,3 +149,11 @@ def test_core_services_work_against_postgresql(monkeypatch, tmp_path):
     admin = admin_auth_service.authenticate_admin("integration-test-password-123", "127.0.0.1")
     assert admin is not None
     assert admin_auth_service.validate_admin_session(admin["token"], admin["csrf_token"])
+
+
+
+def test_preflight_readonly_query_failure_does_not_abort_postgres_transaction():
+    with connect_database_compat() as connection:
+        with pytest.raises(Exception):
+            _run_readonly_query(connection, "SELECT * FROM eka_preflight_missing_table")
+        assert connection.execute("SELECT 1").fetchone()[0] == 1
