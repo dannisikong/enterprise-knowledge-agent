@@ -348,3 +348,31 @@
 
 ### 下一步
 - D5b 已完成代码合并。下一阶段 D5c：核对数据库文档记录与 R2 对象清单，识别孤儿对象、缺失文件、大小/Checksum 不一致，输出可审计的迁移对账报告；开发仍仅限代码与 CI，不连接真实 R2、不迁移生产数据、不部署。
+
+
+## 2026-12-02 — D5c 数据库与 R2 对账工具合并完成（PR #34）
+
+### 交付内容
+- PR #34：[feat(storage): add database and R2 reconciliation (D5c)](https://github.com/dannisikong/enterprise-knowledge-agent/pull/34)，已合并至 `main`。
+- 分支：`feat/storage-reconciliation-d5c`。
+- Merge commit：`37540b657ce901f173ce875f790a47ee890e416c`。
+- 新增 `backend/app/storage/storage_reconciliation.py`：只读比较数据库文档记录、对象存储 Key/内容及可选 D5 Migration Manifest。
+- 可识别缺失对象、孤儿对象、文件大小不一致、SHA-256 不一致、Manifest 缺失/未验证及对象读取失败；生成 JSON 与 Markdown 对账报告。
+- 对象清单读取失败时不推断孤儿对象；单对象读取失败不会阻断其他对象核验；provider 异常输出安全错误类别。
+- 不把 R2 ETag 当作 SHA-256；不修改数据库、对象或 Manifest，不执行自动修复或删除。
+- 新增 `docs/STORAGE_RECONCILIATION_D5C.md`，说明运行方式、报告状态、安全边界与限制。
+
+### CI 验证
+- 修复提交：`4241af4724e958107855bce0f4d5e74aac12a331`。
+- GitHub Actions run [46793076447](https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/46793076447)（Run #173）：Backend tests、PostgreSQL Alembic/integration tests、Frontend tests、Frontend typecheck/build 全部 success。
+- 初次 CI 的失败来自测试 fixture 长度设置不一致，已修正后重新运行，全套 CI 通过。
+
+### 阶段 D5 结论与边界
+- D5a Manifest、D5b 本地文件到 R2 迁移执行器、D5c 数据库/对象只读对账均已合并；D5 代码阶段完成。
+- 自动化测试使用内存对象存储模拟器/CI PostgreSQL，不代表已连接真实 R2 或 Neon。
+- 尚未创建 Neon/R2 生产资源、未迁移生产数据库或文件、未修改 Render 环境变量、未部署。
+- 迁移前仍需确保数据库与文件来自一致快照；对账报告必须完整且无未解决问题后，才能考虑后续切换。不得据此删除源文件或自动清理孤儿对象。
+
+### 下一步
+- D6：独立备份与恢复机制。覆盖 PostgreSQL 备份、R2 对象备份/清单、加密、跨供应商副本、保留策略、完整性校验和恢复演练。
+- D6 仍先做代码、文档与 CI；不创建云资源、不执行生产备份、不修改 Render 配置、不部署。开始前先提交实施方案和分支/PR计划，等待用户确认。
