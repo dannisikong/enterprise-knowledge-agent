@@ -180,6 +180,13 @@ def test_postgres_restore_refuses_nonempty_database(tmp_path, monkeypatch):
     if url.host not in {"localhost", "127.0.0.1", "::1"}:
         pytest.skip("This safety test requires a local PostgreSQL database.")
     target_database = "eka_restore_nonempty_" + uuid.uuid4().hex[:8]
+    admin_url = url.set(database="postgres")
+    admin_engine = create_engine(admin_url)
+    try:
+        with admin_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+            connection.execute(text(f'CREATE DATABASE "{target_database}"'))
+    finally:
+        admin_engine.dispose()
     target_url = url.set(database=target_database).render_as_string(hide_password=False)
     engine = create_engine(target_url)
     try:
@@ -200,11 +207,19 @@ def test_postgres_restore_refuses_nonempty_database(tmp_path, monkeypatch):
     )
     storage = LocalBackupArtifactStorage(tmp_path / "backup")
     storage.put_file("database/test.dump.enc", artifact_path)
-    with pytest.raises(RestoreError, match="not empty"):
-        restore_postgres_backup(
-            manifest, storage, target_url,
-            encryption_key=b"x" * 32,
-        )
+    try:
+        with pytest.raises(RestoreError, match="not empty"):
+            restore_postgres_backup(
+                manifest, storage, target_url,
+                encryption_key=b"x" * 32,
+            )
+    finally:
+        cleanup_engine = create_engine(admin_url)
+        try:
+            with cleanup_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+                connection.execute(text(f'DROP DATABASE IF EXISTS "{target_database}" WITH (FORCE)'))
+        finally:
+            cleanup_engine.dispose()
 
 
 def test_real_postgres_backup_restores_into_new_isolated_database(tmp_path, monkeypatch):
