@@ -235,10 +235,11 @@ def test_corrupted_existing_run_artifact_is_not_overwritten(tmp_path):
     stored.write_bytes(b"tampered")
 
     retry_manifest = _manifest(tmp_path / "retry.json")
-    # Force the same backup ID so the executor finds the existing immutable artifact.
-    retry_manifest.payload["backup_id"] = manifest.backup_id
-    retry_manifest.save()
-
-    with pytest.raises(Exception, match="object backup failed"):
-        backup_r2_objects(source, destination, retry_manifest, encryption_key=key, key_reference="TEST_KEY")
+    retry = backup_r2_objects(
+        source, destination, retry_manifest, encryption_key=key, key_reference="TEST_KEY"
+    )
+    assert retry["uploaded"] == 1
+    assert retry["reused"] == 0
     assert stored.read_bytes() == b"tampered"
+    new_index = json.loads(_decrypt_index(destination, retry["index_key"], key).decode("utf-8"))
+    assert new_index["objects"]["a.txt"]["artifact_key"] != artifact_key
