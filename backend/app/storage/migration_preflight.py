@@ -144,6 +144,7 @@ def inspect_migration_source(
     ):
         # Required tables must be present; unreadable tables make any inventory incomplete.
         # Missing optional tables remain review warnings for older/partial schemas.
+        report["complete"] = False
     for item in missing_tables:
         if item["table"] in {"documents", "document_chunks"}:
             blockers.append({"code": "required_table_unavailable", "message": f"Required table {item['table']} is missing or unreadable."})
