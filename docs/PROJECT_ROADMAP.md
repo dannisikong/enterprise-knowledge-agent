@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：持久化存储方案与实施 | 进行中（D1–D5c、D6a 已完成代码合并；尚未连接真实 Neon/R2 或执行生产备份/迁移） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；数据库迁移、R2 适配、文件迁移、对账及备份 Manifest 基础已合并，后续进入 D6b–D7 |
-| P0 | E：PR #15–#35 线上部署与验收 | 待验收 | PR #15–#31 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：持久化存储方案与实施 | 进行中（D1–D6b 已完成代码合并；尚未连接真实 Neon/R2 或执行生产备份/迁移） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；数据库迁移、R2 适配、文件迁移、对账及备份 Manifest 基础已合并，后续进入 D6c–D7 |
+| P0 | E：PR #15–#36 线上部署与验收 | 待验收 | PR #15–#31 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 评估结果补齐与对比 | 进行中 | Keyword 结果已记录；Vector/Hybrid 完整结果需补齐 |
 | P1 | 答案质量评估集与忠实度评估 | 待开始 | 补充答案正确性、证据支持度、引用有效性等指标 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -81,7 +81,7 @@
 | D5b | `feat/r2-file-migration-d5b` | 本地文件到 R2 迁移、SHA-256 校验、幂等上传与断点续传 | 已完成（PR #33 已合并；未连接真实 R2、未迁移生产文件） |
 | D5c | `feat/storage-reconciliation-d5c` | 数据库/对象对账、孤儿对象与缺失文件报告、失败恢复与完整迁移验收 | 已完成（PR #34 已合并；尚未连接真实 R2/Neon） |
 | D6a | `feat/backup-manifest-d6a` | 版本化 Backup Manifest、备份任务状态、数据库/对象组件、artifact 元数据、SHA-256、加密元数据与保留策略 | 已完成（PR #35 已合并；仅元数据框架） |
-| D6b | `feat/postgres-backup-d6b` | PostgreSQL 备份执行器、pg_dump、加密、校验、失败处理与备份存储接口 | 待开始 |
+| D6b | `feat/postgres-backup-d6b` | PostgreSQL 备份执行器、pg_dump、加密、校验、失败处理与备份存储接口 | 已完成（PR #36 已合并；仅 CI PostgreSQL 16 验证，未连接 Neon/生产备份） |
 | D6c | `feat/r2-backup-d6c` | R2 对象备份、增量检查、跨供应商备份副本与校验 | 待开始 |
 | D6d | `feat/restore-drill-d6d` | 数据库/对象恢复、完整性核对、隔离环境恢复演练与恢复手册 | 待开始 |
 | D7 | `feat/storage-cutover-d7` | 生产切换手册、环境变量说明、健康检查、回滚与故障手册；仅准备，不自动部署 | 待开始 |
@@ -93,7 +93,7 @@
 - 至少一个加密备份副本放在 Cloudflare 之外或用户控制的离线存储；同账号第二个 R2 bucket 不视为跨供应商备份。
 - 每月进行恢复演练。
 
-**当前 D1–D6a 边界**：
+**当前 D1–D6b 边界**：
 - 已有统一 SQLite 连接工厂，现有 sqlite3 行为保持兼容。
 - 已有 ObjectStorage Protocol（put/get/delete/list）和 LocalObjectStorage，文档上传、解析、删除及过期会话清理已走存储抽象。
 - D2 已引入 SQLAlchemy 2.x、psycopg 3、DATABASE_URL 解析、PostgreSQL 连接池与 pre-ping；保留本地 SQLite/sqlite3 服务行为。
@@ -125,14 +125,14 @@
 - [x] 完成本地文件到 R2 迁移执行器及 SHA-256 校验（D5b PR #33；尚未迁移生产文件）。
 - [x] 完成数据库与对象存储只读对账及 JSON/Markdown 报告（D5c PR #34；尚未连接真实 R2/Neon）。
 - [x] 建立版本化 Backup Manifest 与备份任务元数据框架（D6a PR #35；不代表已执行真实备份）。
-- [ ] 完成 PostgreSQL 备份执行器（D6b）。
+- [x] 完成 PostgreSQL 备份执行器（D6b PR #36；仅 CI PostgreSQL 16 验证，未连接 Neon/生产备份）。
 - [ ] 完成 R2 对象备份与跨供应商副本（D6c）。
 - [ ] 完成数据库/对象恢复与隔离环境恢复演练（D6d）。
 - [ ] 完成切换与回滚准备，并在另行授权后执行生产迁移（D7）。
 
 ## 阶段 E：部署与线上验收
 
-PR #15–#35 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
+PR #15–#36 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
 
 待办：
 - [ ] 确认目标部署版本与 PR #15–#20 对应的 main 代码。
