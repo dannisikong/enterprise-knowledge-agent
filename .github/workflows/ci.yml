@@ -56,11 +56,16 @@ jobs:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/enterprise_agent_test
         run: python -m alembic upgrade head
 
+      - name: Install PostgreSQL client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
       - name: Run PostgreSQL integration tests
         working-directory: backend
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/enterprise_agent_test
-        run: python -m pytest -q tests/test_postgres_integration.py
+        run: python -m pytest -q tests/test_postgres_integration.py tests/test_postgres_backup.py
 
   frontend-build:
     name: Frontend typecheck and build
