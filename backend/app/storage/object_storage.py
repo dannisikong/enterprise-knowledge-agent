@@ -139,6 +139,13 @@ class R2ObjectStorage:
             f"{self.prefix}/" if self.prefix else prefix
         )
 
+    def check_bucket_access(self) -> None:
+        """Verify the configured private bucket is reachable with current credentials."""
+        try:
+            self.client.head_bucket(Bucket=self.bucket_name)
+        except (BotoCoreError, ClientError) as error:
+            self._raise_storage_error("health check", error)
+
     @staticmethod
     def _raise_storage_error(operation: str, error: Exception) -> None:
         raise ObjectStorageError(f"R2 object {operation} failed.") from error
