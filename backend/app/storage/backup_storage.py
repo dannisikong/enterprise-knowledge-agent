@@ -205,7 +205,8 @@ class S3CompatibleBackupStorage:
             self._raise("upload", error)
 
     def list_keys(self, prefix: str) -> list[str]:
-        object_prefix = self._key(prefix.rstrip("/")) if prefix.rstrip("/") else (f"{self.prefix}/" if self.prefix else "")
+        normalized_prefix = prefix.rstrip("/")
+        object_prefix = f"{self._key(normalized_prefix)}/" if normalized_prefix else (f"{self.prefix}/" if self.prefix else "")
         paginator = self.client.get_paginator("list_objects_v2")
         keys: list[str] = []
         try:
