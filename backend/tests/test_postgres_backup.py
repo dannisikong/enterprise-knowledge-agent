@@ -71,6 +71,7 @@ def test_postgres_backup_encrypts_streams_and_records_manifest(tmp_path, monkeyp
     assert result.size == encrypted_path.stat().st_size
     assert calls["shell"] is False
     assert "--no-password" in calls["command"]
+    assert "--file" not in calls["command"]
     assert "p@ss:word" not in " ".join(calls["command"])
     assert calls["env"]["PGSSLMODE"] == "require"
     assert "DATABASE_URL" not in calls["env"]
@@ -189,6 +190,7 @@ def test_real_pg_dump_produces_authenticated_restorable_archive(tmp_path, monkey
 
     dump_path = tmp_path / "database.dump"
     decrypt_backup_file(encrypted_path, dump_path, key)
+    assert dump_path.stat().st_size > 5
     listing = subprocess.run(
         ["pg_restore", "--list", str(dump_path)],
         check=True,
