@@ -179,7 +179,8 @@ def test_postgres_restore_refuses_nonempty_database(tmp_path, monkeypatch):
     url = make_url(database_url)
     if url.host not in {"localhost", "127.0.0.1", "::1"}:
         pytest.skip("This safety test requires a local PostgreSQL database.")
-    target_url = url.set(database="eka_restore_nonempty").render_as_string(hide_password=False)
+    target_database = "eka_restore_nonempty_" + uuid.uuid4().hex[:8]
+    target_url = url.set(database=target_database).render_as_string(hide_password=False)
     engine = create_engine(target_url)
     try:
         with engine.begin() as connection:
@@ -188,9 +189,20 @@ def test_postgres_restore_refuses_nonempty_database(tmp_path, monkeypatch):
         engine.dispose()
 
     manifest = _started_manifest(tmp_path / "manifest.json")
+    artifact_path = tmp_path / "fake.dump.enc"
+    artifact_path.write_bytes(b"encrypted-placeholder")
+    manifest.record_artifact(
+        artifact_id="database-test", component="database", storage="test",
+        key="database/test.dump.enc", size=artifact_path.stat().st_size,
+        sha256=hashlib.sha256(artifact_path.read_bytes()).hexdigest(),
+        status="encrypted", encryption_status="encrypted",
+        encryption_algorithm="AES-256-GCM", key_reference="TEST_KEY",
+    )
+    storage = LocalBackupArtifactStorage(tmp_path / "backup")
+    storage.put_file("database/test.dump.enc", artifact_path)
     with pytest.raises(RestoreError, match="not empty"):
         restore_postgres_backup(
-            manifest, LocalBackupArtifactStorage(tmp_path / "backup"), target_url,
+            manifest, storage, target_url,
             encryption_key=b"x" * 32,
         )
 
