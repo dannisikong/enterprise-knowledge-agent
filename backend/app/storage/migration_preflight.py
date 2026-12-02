@@ -137,9 +137,13 @@ def inspect_migration_source(
     table_counts, missing_tables = _table_inventory(connection)
     report["database"]["table_counts"] = table_counts
     report["database"]["missing_or_unreadable_tables"] = missing_tables
-    if missing_tables:
-        # A partial schema inventory cannot be treated as a complete migration preflight.
-        report["complete"] = False
+    if any(
+        item["issue"] == "table_unreadable"
+        or item["table"] in {"documents", "document_chunks"}
+        for item in missing_tables
+    ):
+        # Required tables must be present; unreadable tables make any inventory incomplete.
+        # Missing optional tables remain review warnings for older/partial schemas.
     for item in missing_tables:
         if item["table"] in {"documents", "document_chunks"}:
             blockers.append({"code": "required_table_unavailable", "message": f"Required table {item['table']} is missing or unreadable."})
