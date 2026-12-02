@@ -72,14 +72,6 @@ def test_r2_backup_encrypts_verifies_and_records_each_object(tmp_path):
     plaintext = tmp_path / "object.bin"
     destination.get_file(object_artifact["key"], encrypted)
     decrypt_backup_file(encrypted, plaintext, key)
-    source_key = next(
-        name for name, data in source.objects.items()
-        if hashlib.sha256(data).hexdigest()
-        == next(
-            record["sha256"]
-            for record in json.loads(plaintext.read_bytes().decode("utf-8"))["objects"].values()
-        )
-    ) if False else None
     assert plaintext.read_bytes() in source.objects.values()
 
 
