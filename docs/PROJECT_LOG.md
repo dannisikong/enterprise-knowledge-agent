@@ -638,3 +638,32 @@
 - 未执行生产数据迁移、生产备份或线上冒烟测试。
 - 未修改 Render 环境变量、线上配置或部署。
 - 不自动执行生产写入、上传或删除测试。
+
+
+## 2026-12-02 — D7d 存储切换验收与演练报告合并完成（PR #42）
+
+### 交付内容
+- PR #42：[`feat(storage): add D7d cutover acceptance and drill reporting`](https://github.com/dannisikong/enterprise-knowledge-agent/pull/42)，已合并至 `main`。
+- Merge commit：`f21e7b32b0cbd933873a4faba312f18795245bc4`。
+- 新增 `docs/STORAGE_CUTOVER_ACCEPTANCE_D7D.md`：生产切换前 Go/No-Go、切换后只读冒烟验收、生产写入单独授权、失败处理与报告归档。
+- 新增 `docs/STORAGE_CUTOVER_DRILL_D7D.md`：演练报告模板。
+- 新增 JSON/Markdown 演练报告生成器，记录 run_id、commit SHA、环境、开始/完成时间、检查结果、passed/failed/skipped、blockers 和 overall_status。
+- 新增 Fake R2 生命周期测试，覆盖 Bucket 访问检查、对象 put/get/exists/list/delete。
+- CI 新增演练报告 Job，汇总后端测试、PostgreSQL 16 集成和前端检查结果，并上传保留 14 天的 Artifact。
+- Roadmap 已更新：D7d 标记为已完成（代码/文档已合并）。
+
+### 验证状态
+- PR #42 已合并；Merge commit 已核实。
+- 本次档案更新时未取得可核实的 GitHub Actions Run 结果，因此不记录 CI 全绿；请以 PR #42 的 Checks 页面为准。
+- 自动演练报告属于 CI 环境报告，不代表真实 Neon/R2、生产迁移或线上切换已验证。
+
+### 安全与操作边界
+- 未创建 Neon/R2/B2 等云资源。
+- 未读取 Render 生产数据库或原始文件。
+- 未执行生产数据迁移、生产备份、线上只读/写入冒烟或恢复演练。
+- 未修改 Render 环境变量、线上配置或部署。
+- 生产写入验收仍需单独明确授权；生产资源创建、数据读取/迁移、配置变更和部署也分别需要授权。
+
+### 阶段结论与下一步
+- D1–D7d 的代码/文档阶段均已合并。
+- D阶段真实生产落地仍未完成：需另行安排云资源创建与权限配置、生产只读预检、备份/恢复验证、数据迁移、对账和切换验收。任何生产操作均须先提交方案并取得对应授权。
