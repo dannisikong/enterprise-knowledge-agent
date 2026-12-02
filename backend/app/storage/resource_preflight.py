@@ -4,7 +4,6 @@ import argparse
 import base64
 import json
 import os
-import sys
 from typing import Mapping
 from urllib.parse import urlparse
 
