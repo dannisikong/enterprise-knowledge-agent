@@ -129,6 +129,7 @@ jobs:
           POSTGRES_INTEGRATION_OUTCOME: ${{ needs.backend-tests.outputs.postgres_integration_outcome == 'success' && 'passed' || needs.backend-tests.outputs.postgres_integration_outcome == 'failure' && 'failed' || 'skipped' }}
           FRONTEND_OUTCOME: ${{ needs.frontend-build.result == 'success' && 'passed' || needs.frontend-build.result == 'failure' && 'failed' || 'skipped' }}
           GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_STARTED_AT: ${{ github.run_started_at }}
           GITHUB_SHA: ${{ github.sha }}
           CUTOVER_DRILL_REPORT_DIR: artifacts/cutover-drill
         run: python scripts/generate_cutover_drill_report.py
