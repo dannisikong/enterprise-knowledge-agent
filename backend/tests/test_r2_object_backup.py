@@ -3,11 +3,14 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from io import BytesIO
+
+from botocore.exceptions import ClientError
 
 import pytest
 
 from app.storage.backup_manifest import BackupManifest
-from app.storage.backup_storage import LocalBackupArtifactStorage
+from app.storage.backup_storage import LocalBackupArtifactStorage, S3CompatibleBackupStorage
 from app.storage.object_storage import ObjectStorageError
 from app.storage.postgres_backup import decrypt_backup_file
 from app.storage.r2_object_backup import backup_r2_objects
@@ -243,3 +246,82 @@ def test_corrupted_existing_run_artifact_is_not_overwritten(tmp_path):
     assert stored.read_bytes() == b"tampered"
     new_index = json.loads(_decrypt_index(destination, retry["index_key"], key).decode("utf-8"))
     assert new_index["objects"]["a.txt"]["artifact_key"] != artifact_key
+
+
+
+class FakePaginator:
+    def __init__(self, store):
+        self.store = store
+
+    def paginate(self, Bucket, Prefix):
+        return [{
+            "Contents": [{"Key": key} for key in sorted(self.store) if key.startswith(Prefix)]
+        }]
+
+
+class FakeS3Client:
+    def __init__(self):
+        self.store = {}
+
+    def head_object(self, Bucket, Key):
+        if Key not in self.store:
+            raise ClientError({"Error": {"Code": "404"}, "ResponseMetadata": {"HTTPStatusCode": 404}}, "HeadObject")
+        return {"ContentLength": len(self.store[Key])}
+
+    def upload_fileobj(self, stream, bucket, key):
+        self.store[key] = stream.read()
+
+    def download_file(self, bucket, key, destination):
+        Path(destination).write_bytes(self.store[key])
+
+    def put_object(self, Bucket, Key, Body):
+        self.store[Key] = Body
+
+    def get_object(self, Bucket, Key):
+        return {"Body": BytesIO(self.store[Key])}
+
+    def get_paginator(self, operation):
+        assert operation == "list_objects_v2"
+        return FakePaginator(self.store)
+
+
+def test_s3_compatible_offsite_destination_prefix_upload_download_and_listing(tmp_path):
+    client = FakeS3Client()
+    destination = S3CompatibleBackupStorage(
+        bucket_name="private-backups",
+        endpoint_url="https://s3.example.test",
+        access_key_id="test-access",
+        secret_access_key="test-secret",
+        prefix="eka",
+        client=client,
+    )
+    source = tmp_path / "source.enc"
+    source.write_bytes(b"encrypted artifact")
+
+    destination.put_file("objects/data/a.enc", source)
+    assert destination.exists("objects/data/a.enc")
+    assert destination.list_keys("objects/data/") == ["objects/data/a.enc"]
+
+    downloaded = tmp_path / "downloaded.enc"
+    destination.get_file("objects/data/a.enc", downloaded)
+    assert downloaded.read_bytes() == b"encrypted artifact"
+    assert destination.get_bytes("objects/data/a.enc") == b"encrypted artifact"
+
+    with pytest.raises(FileExistsError):
+        destination.put_file("objects/data/a.enc", source)
+
+    destination.put_bytes("objects/index/test.json.enc", b"index", overwrite=False)
+    assert destination.get_bytes("objects/index/test.json.enc") == b"index"
+    assert destination.list_keys("objects/index/") == ["objects/index/test.json.enc"]
+    assert "eka/objects/data/a.enc" in client.store
+
+
+def test_s3_compatible_destination_requires_https_and_credentials():
+    with pytest.raises(ValueError, match="HTTPS"):
+        S3CompatibleBackupStorage(
+            bucket_name="bucket",
+            endpoint_url="http://s3.example.test",
+            access_key_id="key",
+            secret_access_key="secret",
+            client=FakeS3Client(),
+        )
