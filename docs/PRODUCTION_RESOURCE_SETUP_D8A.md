@@ -116,3 +116,16 @@ Those require later, separately authorized provider connectivity checks, backup 
 5. Never put the backup encryption key beside the encrypted artifacts as the only copy.
 6. Rotate credentials through the provider and deployment secret store; do not rotate the encryption key without preserving access to historical backup keys.
 7. Do not set production mode or switch traffic until resources, credentials, migration readiness, backups and restore evidence have passed the approved gates.
+
+
+## Free-tier demo decision (2026-12-03)
+
+The original D8a target topology described an independent S3-compatible backup provider. That was a production-resilience recommendation, not a mandatory requirement for this portfolio demo. The user's current hard constraint is **no new paid services or subscriptions**. For the demo, the approved target is:
+
+- Neon PostgreSQL **Free** only.
+- Cloudflare R2 **Standard free allowance** only, with usage checked regularly and uploads paused before any expected overage.
+- No Backblaze B2 or other paid independent backup destination.
+- Use the existing encrypted backup tooling to create local backup artifacts. The user manually downloads and stores these artifacts on a personal device/offline medium, keeping the encryption key separate.
+- Do not enable paid auto-upgrade, paid autoscaling, or paid resources. If a free allowance is exhausted, pause the relevant demo capability rather than incur charges.
+
+This is a deliberate demo-grade trade-off: a local backup is not independent off-site disaster recovery, and the project does not claim production RPO/RTO under this free-only setup. The original D8a configuration preflight remains a production-grade shape check and expects an independent backup target; it must not be interpreted as the free-demo readiness check. The free-demo resource guide documents the narrower validation path.
