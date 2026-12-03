@@ -667,3 +667,29 @@
 ### 阶段结论与下一步
 - D1–D7d 的代码/文档阶段均已合并。
 - D阶段真实生产落地仍未完成：需另行安排云资源创建与权限配置、生产只读预检、备份/恢复验证、数据迁移、对账和切换验收。任何生产操作均须先提交方案并取得对应授权。
+
+
+## 2026-12-02 — D8a 生产资源准备与安全预检合并完成（PR #43）
+
+### 交付内容
+- PR #43：[D8a: production resource setup and security preflight](https://github.com/dannisikong/enterprise-knowledge-agent/pull/43)，已 Squash merge 至 `main`。
+- 分支：`feat/production-resource-readiness-d8a`；最终 Head SHA：`62ca7e4bcab1ce3154976b41e521e4b1a1c83bda`。
+- Merge commit：`971af158cb53263f24f9f7ac879f896437251055`。
+- 新增 `docs/PRODUCTION_RESOURCE_SETUP_D8A.md`：明确 Neon PostgreSQL、私有 Cloudflare R2、独立 S3-compatible 加密备份目标的资源拓扑、资源配置清单、最小权限、环境变量用途及密钥恢复要求。
+- 新增 `backend/app/storage/resource_preflight.py`：离线只读检查 PostgreSQL URL/TLS、R2 endpoint/凭证变量、对象前缀、Base64 32-byte 备份密钥和独立备份目标配置；报告只包含检查ID、安全说明和缺失变量名，不输出连接 URL、主机名、bucket 名称、用户名、凭证或密钥。
+- 预检明确标注 scope 为 configuration-shape-only，不发起网络请求，不创建/修改/删除任何资源或对象。检查不能证明资源真实存在、权限有效或备份可恢复。
+- 新增 `backend/tests/test_resource_preflight.py`，覆盖配置有效/缺失、PostgreSQL TLS、SQLite 拒绝、备份目标供应商隔离、HTTPS endpoint、路径前缀和敏感信息脱敏。
+
+### CI 与合并
+- GitHub Actions [Run #226](https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/46874899822)，最终 conclusion 为 success。
+- Backend tests、PostgreSQL Alembic migration、PostgreSQL 16 integration、Frontend tests、typecheck/build 全部成功。
+- 用户确认后 Squash merge；merge commit `971af158cb53263f24f9f7ac879f896437251055`。
+
+### 安全与操作边界
+- 未创建 Neon、Cloudflare R2 或独立备份云资源；未连接真实 provider。
+- 未读取、导出或迁移 Render 生产数据库/文件；未执行生产备份或恢复。
+- 未生成或配置任何生产凭证/加密密钥；未修改 Render 环境变量、线上配置或部署。
+- D8a 只完成代码级配置形态预检和资源设置说明，不能替代真实云资源连通性、权限、备份和恢复验证。
+
+### 下一步
+- D8a 已完成。下一阶段 D8b：真实 Neon/R2/独立备份资源的创建与权限配置方案，先给出逐项操作步骤、成本/免费额度风险和凭证管理方式；未取得对应明确授权前，不创建资源、不生成密钥、不修改 Render。
