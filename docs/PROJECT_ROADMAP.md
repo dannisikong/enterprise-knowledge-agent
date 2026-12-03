@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：持久化存储方案与实施 | 进行中（D1–D7d 已完成代码/文档合并；尚未连接真实 Neon/R2/B2 或执行生产备份/迁移） | 已确定 Neon PostgreSQL + Cloudflare R2，并纳入独立备份/恢复；生产配置预检与就绪检查已合并，D7c Runbook 与 D7d 验收/演练报告均已合并 |
-| P0 | E：PR #15–#40 线上部署与验收 | 待验收 | PR #15–#40 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：持久化存储方案与实施 | 进行中（D1–D8a 代码/文档已合并；真实生产资源准备与切换尚未执行） | D8a 已加入 Neon/R2/独立备份目标的只读配置预检与安全设置指南；未创建资源或连接生产服务 |
+| P0 | E：PR #15–#43 线上部署与验收 | 待验收 | PR #15–#43 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 评估结果补齐与对比 | 进行中 | Keyword 结果已记录；Vector/Hybrid 完整结果需补齐 |
 | P1 | 答案质量评估集与忠实度评估 | 待开始 | 补充答案正确性、证据支持度、引用有效性等指标 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -88,6 +88,7 @@
 | D7b | `feat/storage-migration-preflight-d7b` | 生产迁移预检、数据清单和迁移报告 | 已完成（PR #40 已合并；未执行生产预检） |
 | D7c | `feat/storage-cutover-runbook-d7c` | 生产切换步骤、回滚方案和故障手册 | 已完成（PR #41 已合并；仅文档，未执行生产切换） |
 | D7d | `feat/storage-cutover-acceptance-d7d` | 线上验收清单、自动化冒烟测试和演练报告 | 已完成（PR #42 已合并；未执行生产验收） |
+| D8a | `feat/production-resource-readiness-d8a` | Neon/R2/独立备份资源设置规范、只读配置形态预检与脱敏测试 | 已完成（PR #43 已合并；未创建云资源、未连接生产服务） |
 
 **备份与恢复目标（初始值，需通过演练验证）**：
 - RPO 24 小时，RTO 4 小时。
@@ -216,3 +217,21 @@ PR #15–#40 已合并，但线上部署/验收尚未得到确认。未经用户
 4. 线上部署、环境变量配置和验收必须单独记录；未验收不得写成线上完成。
 5. 新待办先判断优先级、依赖和是否属于当前阶段，避免无边界扩张。
 6. 每次重要进展同步更新 `PROJECT_LOG.md`；如仓库已有每日档案文件，继续沿用既有命名和目录，不重复创建同主题档案。
+
+
+## 阶段 D8：生产资源准备与验证
+
+| 子阶段 | 分支 | 内容 | 状态 |
+|---|---|---|---|
+| D8a | `feat/production-resource-readiness-d8a` | 生产资源拓扑、Neon/R2/独立备份目标安全配置规范；离线只读配置预检与敏感信息脱敏测试 | 已完成（PR #43 已合并；仅检查环境变量形态，不访问云服务） |
+
+D8a 交付：
+- `docs/PRODUCTION_RESOURCE_SETUP_D8A.md`：Neon PostgreSQL、私有 Cloudflare R2、独立 S3-compatible 加密备份目标的资源准备清单、最小权限原则、环境变量用途和密钥保管要求。
+- `backend/app/storage/resource_preflight.py`：检查 PostgreSQL URL/TLS、R2 endpoint/凭证变量、对象前缀、Base64 32-byte 备份密钥及独立备份目标的配置形态；报告不包含连接 URL、主机名、bucket 名称或凭证值。
+- `backend/tests/test_resource_preflight.py`：覆盖配置完整、缺失/错误配置、同一 R2 供应商备份目标拒绝、路径安全及敏感值不泄露。
+- GitHub Actions Run #226（ID `46874899822`）最终 conclusion: success；Backend tests、PostgreSQL Alembic/16 integration、Frontend tests/typecheck/build 均通过。
+- PR #43 Squash merge commit：`971af158cb53263f24f9f7ac879f896437251055`。
+
+重要边界：D8a 预检仅证明本地进程环境变量的存在性和基本格式，不证明云资源真实存在、权限有效、网络可达或备份可恢复。未创建 Neon/R2/B2 资源，未连接真实服务，未读取/导出/迁移 Render 数据，未执行生产备份/恢复，未修改 Render 环境变量或部署。
+
+后续 D8b 应先单独制定真实资源创建与权限配置步骤；每类云资源创建、凭证生成/保存、生产数据访问、生产备份、迁移、Render 配置变更及部署仍需分别明确授权。
