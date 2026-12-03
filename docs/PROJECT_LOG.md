@@ -693,3 +693,28 @@
 
 ### 下一步
 - D8a 已完成。下一阶段 D8b：真实 Neon/R2/独立备份资源的创建与权限配置方案，先给出逐项操作步骤、成本/免费额度风险和凭证管理方式；未取得对应明确授权前，不创建资源、不生成密钥、不修改 Render。
+
+
+## 2026-12-03 — D8b-1 免费额度资源方案合并完成（PR #44）
+
+### 交付内容
+- PR #44: https://github.com/dannisikong/enterprise-knowledge-agent/pull/44，用户确认已合并至 main。
+- 分支：feat/free-tier-resource-plan-d8b；PR Head SHA：70ad314604e40830d41d9ba3bfd094f8e8f72644。
+- 新增 docs/FREE_TIER_RESOURCE_SETUP_D8B.md：规定 Neon Free、Cloudflare R2 Standard 免费额度、无付费自动升级/扩容、本地加密备份、费用边界和安全检查。
+- 更新 docs/PROJECT_ROADMAP.md：将零新增订阅费用设为当前求职 Demo 的硬约束。
+- 更新 docs/PRODUCTION_RESOURCE_SETUP_D8A.md：明确 D8a 原独立云备份目标属于生产级设计，不是当前免费 Demo 的必需资源。
+
+### 方案决策
+- 仅使用 Neon Free + Cloudflare R2 免费额度；不创建 Backblaze B2 或其他付费独立备份服务。
+- 使用既有加密备份能力生成本地备份文件，由用户手动下载/保存；密钥与备份文件分开保管。
+- 免费额度不足时暂停相关上传/写入或回退本地演示；禁止自动升级、付费扩容或默默产生费用。
+- 本地备份不等于自动异地灾备；当前 Demo 不承诺生产级 RPO/RTO。
+
+### 安全边界
+- PR #44 仅为文档与路线图调整；未创建 Neon/R2/B2 资源，未生成或配置凭证。
+- 未连接真实 provider，未读取/导出/迁移 Render 生产数据，未修改 Render 环境变量或部署。
+- D8a 的原生产级配置预检仍要求独立备份目标；D8c 前需增加单独的 free-demo 预检路径，不能用虚假凭证绕过旧预检。
+
+### 下一步
+- D8b-1 已完成。D8b-2：在用户另行授权后，由用户创建 Neon Free 与 R2 免费资源，再进行逐项只读配置/权限核验；若供应商要求付款方式或存在不可控超额费用风险，停止并先确认。
+- 后续连接真实资源、配置 Render 凭证、生产数据迁移、部署和生产写入仍分别需要明确授权。
