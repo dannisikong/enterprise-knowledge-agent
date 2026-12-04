@@ -59,3 +59,40 @@ Requires human semantic review:
 - Do not use an LLM judge as the sole source of truth. If later introduced as a triage aid, label it separately, record judge model/prompt/version, and require human adjudication for reported scores.
 - No live provider calls or production API requests are part of dataset authoring or rubric validation.
 - This stage defines the gold set and rubric only. The evaluator implementation and execution are separate subsequent work.
+
+
+## Evaluator implementation (Stage 2.2.3)
+
+The offline evaluator is implemented in `backend/evaluation/b2/answer_quality_evaluator.py`. It accepts a manually reviewed results JSON file, validates question IDs, citation structure and score ranges, performs source-identity diagnostics, and writes JSON and Markdown reports. It does not call a model or assign semantic scores.
+
+### Results input format
+
+Start from `backend/evaluation/b2/answer_quality_results.example.json`. Each result contains:
+
+- `question_id`: one ID from the 40-question answer-quality dataset.
+- `answer`: the answer being reviewed.
+- `citations`: citation objects with `citation_id` and `source_document`.
+- `scores`: the six rubric scores from 0.0 to 1.0. Use `null` when not scored or not applicable; null values are excluded from means.
+- `reviewer`, `review_notes`, and optional `needs_adjudication`.
+
+Partial result files are supported. The report lists missing question IDs and reports scored/unscored denominators. A result file may contain at most one row per question.
+
+### Run locally
+
+From the `backend/` directory:
+
+```bash
+python evaluation/b2/answer_quality_evaluator.py \
+  --results evaluation/b2/answer_quality_results.example.json \
+  --output-dir artifacts/answer-quality
+```
+
+The command writes `answer_quality_report.json` and `answer_quality_report.md` to the output directory.
+
+### Deterministic diagnostics and limits
+
+- Empty answer, duplicate/invalid citation identifiers, citations from unexpected source documents, and expected source documents not cited are reported.
+- For questions requiring abstention, non-empty answer text is flagged for human review only. The evaluator does not guess whether the wording truly abstains.
+- A source-document match does not prove passage-level entailment. Citation Precision, Faithfulness, Answer Correctness, and abstention meaning remain human-reviewed scores.
+- The same input produces the same scores and diagnostics. The report timestamp is taken from the input `evaluated_at` field so the generated report is reproducible.
+- No LLM judge, live provider call, retrieval run, or production API request is involved.
