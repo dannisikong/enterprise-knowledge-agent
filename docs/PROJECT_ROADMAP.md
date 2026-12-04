@@ -175,14 +175,10 @@ PR #15–#40 已合并，但线上部署/验收尚未得到确认。未经用户
 ### 2.2 答案质量评估（PR #45 已合并）
 - [x] 2.2.1：基于 B2 原有 40 道问题建立答案质量标注集，保留原始问题 ID、类别、answerable、证据锚点与来源文档；补充参考答案、原子必需事实和无答案约束（PR #45）。
 - [x] 2.2.2：定义 Answer Correctness、Faithfulness、Citation Precision、Citation Coverage、Abstention Accuracy、Multi-document Completeness 的 0–1 人工复核评分规范，明确自动确定性检查与语义人工判断的边界（PR #45）。
-- [ ] 2.2.3：实现答案质量评估执行器（进行中，分支 feat/answer-quality-evaluator-223；PR 待创建）。
+- [x] 2.2.3：实现离线答案质量评估执行器，支持人工评分结果录入、六项指标/分类统计、确定性诊断及 JSON/Markdown 报告（PR #46 已合并；CI 最终状态待核实）。
 - [ ] 2.2.4：评估器自动化测试与本地样例验证。
 - [ ] 2.2.5：运行评估并形成报告；调用模型前需单独确认费用与运行方式。
-- [x] 2.2.1：基于 B2 原有 40 道问题建立答案质量标注集，保留原始问题 ID、类别、answerable、证据锚点与来源文档；补充参考答案、原子必需事实和无答案约束。
-- [x] 2.2.2：定义 Answer Correctness、Faithfulness、Citation Precision、Citation Coverage、Abstention Accuracy、Multi-document Completeness 的 0–1 人工复核评分规范，明确自动确定性检查与语义人工判断的边界。
-- [ ] 2.2.3：实现答案质量评估执行器（进行中，分支 feat/answer-quality-evaluator-223；PR 待创建）。
-- [ ] 2.2.4：评估器自动化测试与本地样例验证。
-- [ ] 2.2.5：运行评估并形成报告；调用模型前需单独确认费用与运行方式。
+
 
 已有 B2 基准信息：
 - 数据集：`backend/evaluation/b2/retrieval_dataset_b2.json`，40 条问题、6 份文档、K=5。
