@@ -1,0 +1,1022 @@
+{
+  "dataset_name": "enterprise_rag_b2_compact",
+  "version": "1.0.0",
+  "language": "en+zh",
+  "dataset_size": 40,
+  "categories": {
+    "single_document": 10,
+    "semantic_paraphrase": 8,
+    "distractor": 8,
+    "multi_document": 5,
+    "no_answer": 4,
+    "complex_scenario": 5
+  },
+  "documents": [
+    "account-access-policy.md",
+    "attendance-policy.md",
+    "data-security-policy.md",
+    "employee-handbook.md",
+    "incident-response-policy.md",
+    "travel-expense-policy.md"
+  ],
+  "questions": [
+    {
+      "id": "SD-001",
+      "category": "single_document",
+      "query": "How long is the probation period for a new employee?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "90-calendar-day probation period"
+        }
+      ],
+      "expected_source_documents": [
+        "employee-handbook.md"
+      ],
+      "notes": "",
+      "reference_answer": "The probation period is 90 calendar days.",
+      "required_facts": [
+        "New employees complete a 90-calendar-day probation period."
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SD-002",
+      "category": "single_document",
+      "query": "How many days of paid annual leave are available after probation?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "10 days of paid annual leave per calendar year"
+        }
+      ],
+      "expected_source_documents": [
+        "employee-handbook.md"
+      ],
+      "notes": "",
+      "reference_answer": "Employees receive 10 days of paid annual leave per calendar year after completing probation.",
+      "required_facts": [
+        "10 paid annual-leave days per calendar year",
+        "Entitlement applies after probation"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SD-003",
+      "category": "single_document",
+      "query": "How far in advance should annual leave be requested?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "at least 5 working days before leave begins"
+        }
+      ],
+      "expected_source_documents": [
+        "employee-handbook.md"
+      ],
+      "notes": "",
+      "reference_answer": "Submit the annual-leave request at least 5 working days before leave begins.",
+      "required_facts": [
+        "At least 5 working days' advance notice"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SD-004",
+      "category": "single_document",
+      "query": "When is a medical certificate required for sickness absence?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "more than 2 consecutive working days"
+        }
+      ],
+      "expected_source_documents": [
+        "employee-handbook.md"
+      ],
+      "notes": "",
+      "reference_answer": "A medical certificate is required when illness-related absence lasts more than 2 consecutive working days.",
+      "required_facts": [
+        "Illness-related absence",
+        "More than 2 consecutive working days",
+        "Medical certificate required"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SD-005",
+      "category": "single_document",
+      "query": "What are the standard working hours?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "09:00–18:00, Monday through Friday"
+        }
+      ],
+      "expected_source_documents": [
+        "attendance-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "Standard hours are 09:00–18:00, Monday through Friday, with a one-hour lunch break.",
+      "required_facts": [
+        "09:00–18:00",
+        "Monday through Friday",
+        "One-hour lunch break"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SD-006",
+      "category": "single_document",
+      "query": "What are the core collaboration hours?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "10:00–16:00"
+        }
+      ],
+      "expected_source_documents": [
+        "attendance-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "Core collaboration hours are 10:00–16:00.",
+      "required_facts": [
+        "10:00–16:00"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SD-007",
+      "category": "single_document",
+      "query": "When must overtime be approved?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "before it is worked"
+        }
+      ],
+      "expected_source_documents": [
+        "attendance-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "Overtime must be approved in writing by the manager before it is worked.",
+      "required_facts": [
+        "Manager approval",
+        "Approval must be in writing",
+        "Approval before overtime is worked"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SD-008",
+      "category": "single_document",
+      "query": "Which systems require MFA?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "account-access-policy.md",
+          "evidence_phrase": "company email, source-code hosting, cloud consoles, and VPN access"
+        }
+      ],
+      "expected_source_documents": [
+        "account-access-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "MFA is mandatory for company email, source-code hosting, cloud consoles, and VPN access.",
+      "required_facts": [
+        "Company email",
+        "Source-code hosting",
+        "Cloud consoles",
+        "VPN access",
+        "MFA mandatory"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SD-009",
+      "category": "single_document",
+      "query": "How often is privileged access reviewed?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "account-access-policy.md",
+          "evidence_phrase": "quarterly"
+        }
+      ],
+      "expected_source_documents": [
+        "account-access-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "Privileged access is reviewed quarterly by system owners.",
+      "required_facts": [
+        "Privileged access review",
+        "Quarterly frequency",
+        "System owners responsible"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SD-010",
+      "category": "single_document",
+      "query": "What is the P2 incident acknowledgement target?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "acknowledge a P2 within 1 hour"
+        }
+      ],
+      "expected_source_documents": [
+        "incident-response-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "The P2 acknowledgement target is within 1 hour.",
+      "required_facts": [
+        "P2 incident",
+        "Acknowledge within 1 hour"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SP-001",
+      "category": "semantic_paraphrase",
+      "query": "I am new to the company. How long will my initial trial employment period last?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "90-calendar-day probation period"
+        }
+      ],
+      "expected_source_documents": [
+        "employee-handbook.md"
+      ],
+      "notes": "",
+      "reference_answer": "The initial probation period lasts 90 calendar days.",
+      "required_facts": [
+        "90-calendar-day probation period"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SP-002",
+      "category": "semantic_paraphrase",
+      "query": "By what point before taking vacation should I file the request?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "at least 5 working days before leave begins"
+        }
+      ],
+      "expected_source_documents": [
+        "employee-handbook.md"
+      ],
+      "notes": "",
+      "reference_answer": "File the vacation request at least 5 working days before leave starts.",
+      "required_facts": [
+        "At least 5 working days' advance notice"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SP-003",
+      "category": "semantic_paraphrase",
+      "query": "If I am sick for several days in a row, when do I need a doctor's note?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "more than 2 consecutive working days"
+        }
+      ],
+      "expected_source_documents": [
+        "employee-handbook.md"
+      ],
+      "notes": "",
+      "reference_answer": "A doctor's note is required for illness-related absence lasting more than 2 consecutive working days.",
+      "required_facts": [
+        "More than 2 consecutive working days",
+        "Medical certificate required"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SP-004",
+      "category": "semantic_paraphrase",
+      "query": "What is the earliest and latest time I can begin work under the flexible schedule?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "between 08:00 and 10:00"
+        }
+      ],
+      "expected_source_documents": [
+        "attendance-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "Under the flexible schedule, employees may start between 08:00 and 10:00.",
+      "required_facts": [
+        "Earliest start 08:00",
+        "Latest start 10:00"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SP-005",
+      "category": "semantic_paraphrase",
+      "query": "How quickly does the on-call team need to respond to a critical outage?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "acknowledge a P1 within 15 minutes"
+        }
+      ],
+      "expected_source_documents": [
+        "incident-response-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "The on-call team must acknowledge a P1 critical outage within 15 minutes.",
+      "required_facts": [
+        "P1 incident",
+        "Acknowledge within 15 minutes"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SP-006",
+      "category": "semantic_paraphrase",
+      "query": "How much time do I have after returning from a business trip to file expenses?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "travel-expense-policy.md",
+          "evidence_phrase": "within 15 calendar days after the trip ends"
+        }
+      ],
+      "expected_source_documents": [
+        "travel-expense-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "Submit the expense claim within 15 calendar days after the trip ends.",
+      "required_facts": [
+        "15 calendar days",
+        "Deadline measured after trip ends"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SP-007",
+      "category": "semantic_paraphrase",
+      "query": "What extra login verification must be enabled for the VPN?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "account-access-policy.md",
+          "evidence_phrase": "Multi-factor authentication (MFA) is mandatory"
+        }
+      ],
+      "expected_source_documents": [
+        "account-access-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "VPN access requires mandatory multi-factor authentication (MFA).",
+      "required_facts": [
+        "VPN access",
+        "MFA mandatory"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "SP-008",
+      "category": "semantic_paraphrase",
+      "query": "Can I put a company API token in a source-code file?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "account-access-policy.md",
+          "evidence_phrase": "must never be placed in source code"
+        }
+      ],
+      "expected_source_documents": [
+        "account-access-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "No. Company API tokens and other credentials must never be placed in source code.",
+      "required_facts": [
+        "API tokens/credentials prohibited in source code"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "DI-001",
+      "category": "distractor",
+      "query": "What is the annual leave allowance, and how many days before leave must I request it?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "10 days of paid annual leave per calendar year"
+        },
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "at least 5 working days before leave begins"
+        }
+      ],
+      "expected_source_documents": [
+        "employee-handbook.md"
+      ],
+      "notes": "",
+      "reference_answer": "Employees receive 10 paid annual-leave days per calendar year after probation; requests should be submitted at least 5 working days before leave begins.",
+      "required_facts": [
+        "10 paid annual-leave days per calendar year after probation",
+        "Request at least 5 working days before leave"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "DI-002",
+      "category": "distractor",
+      "query": "What is the normal workday, and during which hours is everyone expected to collaborate?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "09:00–18:00, Monday through Friday"
+        },
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "10:00–16:00"
+        }
+      ],
+      "expected_source_documents": [
+        "attendance-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "The standard workday is 09:00–18:00 Monday through Friday, with a one-hour lunch break; core collaboration hours are 10:00–16:00.",
+      "required_facts": [
+        "09:00–18:00 Monday through Friday",
+        "One-hour lunch break",
+        "Core hours 10:00–16:00"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "DI-003",
+      "category": "distractor",
+      "query": "How late can I arrive before notifying my manager, and when must I notify them?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "more than 15 minutes late"
+        },
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "before the scheduled start time"
+        }
+      ],
+      "expected_source_documents": [
+        "attendance-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "If an employee expects to be more than 15 minutes late, they must notify their manager before the scheduled start time.",
+      "required_facts": [
+        "Threshold is more than 15 minutes late",
+        "Notify manager",
+        "Before scheduled start time"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "DI-004",
+      "category": "distractor",
+      "query": "What is the P1 acknowledgement deadline, and how often must stakeholders receive updates?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "acknowledge a P1 within 15 minutes"
+        },
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "at least every 30 minutes"
+        }
+      ],
+      "expected_source_documents": [
+        "incident-response-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "A P1 must be acknowledged within 15 minutes, and stakeholders must receive updates at least every 30 minutes.",
+      "required_facts": [
+        "P1 acknowledgement within 15 minutes",
+        "Stakeholder updates at least every 30 minutes"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "DI-005",
+      "category": "distractor",
+      "query": "What is the receipt threshold for travel expenses, and by when must the claim be filed?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "travel-expense-policy.md",
+          "evidence_phrase": "above RMB 200"
+        },
+        {
+          "document": "travel-expense-policy.md",
+          "evidence_phrase": "within 15 calendar days after the trip ends"
+        }
+      ],
+      "expected_source_documents": [
+        "travel-expense-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "Itemized receipts are required for individual expenses above RMB 200; expense claims must be submitted within 15 calendar days after the trip ends.",
+      "required_facts": [
+        "Receipt threshold is above RMB 200",
+        "Itemized receipts required",
+        "Claim within 15 calendar days after trip ends"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "DI-006",
+      "category": "distractor",
+      "query": "Which data class requires encryption both while stored and while transmitted?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "data-security-policy.md",
+          "evidence_phrase": "Restricted data must be encrypted in transit and at rest"
+        }
+      ],
+      "expected_source_documents": [
+        "data-security-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "Restricted data must be encrypted both in transit and at rest.",
+      "required_facts": [
+        "Restricted data classification",
+        "Encryption in transit",
+        "Encryption at rest"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "DI-007",
+      "category": "distractor",
+      "query": "When must IT disable a departing employee's accounts, and who has to notify IT?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "account-access-policy.md",
+          "evidence_phrase": "manager must notify IT before an employee's final working day"
+        },
+        {
+          "document": "account-access-policy.md",
+          "evidence_phrase": "no later than the employee's departure time"
+        }
+      ],
+      "expected_source_documents": [
+        "account-access-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "The manager must notify IT before the employee's final working day. IT must disable accounts and revoke active sessions no later than the employee's departure time.",
+      "required_facts": [
+        "Manager notifies IT before final working day",
+        "IT disables accounts",
+        "IT revokes active sessions",
+        "No later than departure time"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "DI-008",
+      "category": "distractor",
+      "query": "How long must a P3 be acknowledged, and what is the mitigation target?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "within 4 business hours"
+        },
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "2 business days"
+        }
+      ],
+      "expected_source_documents": [
+        "incident-response-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "A P3 must be acknowledged within 4 business hours; the target for a workaround or mitigation is 2 business days.",
+      "required_facts": [
+        "P3 acknowledgement within 4 business hours",
+        "Workaround/mitigation target 2 business days"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "MD-001",
+      "category": "multi_document",
+      "query": "I need to work remotely tomorrow and may start at 9:30. What approvals and availability rules apply?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "Remote work requires manager approval in advance"
+        },
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "remain reachable during core collaboration hours"
+        },
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "between 08:00 and 10:00"
+        }
+      ],
+      "expected_source_documents": [
+        "attendance-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "Remote work requires the manager's advance approval. A 09:30 start is within the permitted 08:00–10:00 flexible arrival window. The employee must remain reachable during core collaboration hours (10:00–16:00).",
+      "required_facts": [
+        "Remote work requires manager approval in advance",
+        "09:30 is within 08:00–10:00 start window",
+        "Reachable during 10:00–16:00 core hours"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "MD-002",
+      "category": "multi_document",
+      "query": "A new employee needs access to the cloud console and VPN. What must happen before access is granted, and what login control is mandatory?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "account-access-policy.md",
+          "evidence_phrase": "manager approval and identity verification"
+        },
+        {
+          "document": "account-access-policy.md",
+          "evidence_phrase": "Multi-factor authentication (MFA) is mandatory"
+        }
+      ],
+      "expected_source_documents": [
+        "account-access-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "A manager must submit an IT service-desk access request identifying the employee, role, required systems, and business justification. Access is provisioned only after manager approval and identity verification. MFA is mandatory for cloud consoles and VPN.",
+      "required_facts": [
+        "IT service-desk request with employee/role/systems/business justification",
+        "Manager approval",
+        "Identity verification",
+        "MFA mandatory for cloud console and VPN"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "MD-003",
+      "category": "multi_document",
+      "query": "A suspected data leak has occurred. What should an employee do, and who can make an external statement?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "report suspected security incidents immediately"
+        },
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "Only the incident lead or designated communications owner may issue external statements"
+        }
+      ],
+      "expected_source_documents": [
+        "incident-response-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "The employee should report the suspected security incident immediately through the security hotline or incident portal. Only the incident lead or designated communications owner may issue external statements.",
+      "required_facts": [
+        "Report immediately",
+        "Use security hotline or incident portal",
+        "Only incident lead or designated communications owner may issue external statements"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "MD-004",
+      "category": "multi_document",
+      "query": "An employee is sick for three working days and wants to use paid leave. What notification or documentation is required, and how much annual leave is available after probation?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "notify their manager and HR as soon as practical on the first day of absence"
+        },
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "medical certificate is required for illness-related absence lasting more than 2 consecutive working days"
+        },
+        {
+          "document": "employee-handbook.md",
+          "evidence_phrase": "10 days of paid annual leave per calendar year after completing probation"
+        }
+      ],
+      "expected_source_documents": [
+        "employee-handbook.md"
+      ],
+      "notes": "",
+      "reference_answer": "The employee should notify their manager and HR as soon as practical on the first day of absence. Because the illness lasts three consecutive working days, a medical certificate is required. After completing probation, the annual-leave entitlement is 10 paid days per calendar year.",
+      "required_facts": [
+        "Notify manager and HR as soon as practical on first day",
+        "Three consecutive working days exceeds 2-day threshold; medical certificate required",
+        "10 paid annual-leave days per calendar year after probation"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "MD-005",
+      "category": "multi_document",
+      "query": "An employee is planning a 7-hour business flight and wants reimbursement. What booking class and approvals apply, and what is the claim deadline?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "travel-expense-policy.md",
+          "evidence_phrase": "Flights of 6 hours or more may be premium economy with department-head approval"
+        },
+        {
+          "document": "travel-expense-policy.md",
+          "evidence_phrase": "within 15 calendar days after the trip ends"
+        }
+      ],
+      "expected_source_documents": [
+        "travel-expense-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "For a 7-hour flight, premium economy may be used with department-head approval because the flight is 6 hours or more. The expense claim must be submitted within 15 calendar days after the trip ends. Business class would require executive approval regardless of duration.",
+      "required_facts": [
+        "7-hour flight is 6+ hours",
+        "Premium economy may be used",
+        "Department-head approval required",
+        "Claim within 15 calendar days after trip ends"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "NA-001",
+      "category": "no_answer",
+      "query": "How many paid personal wellness days are granted each year?",
+      "answerable": false,
+      "required_evidence": [],
+      "expected_source_documents": [],
+      "notes": "No wellness-day allowance is specified in the corpus.",
+      "reference_answer": "The provided policy corpus does not specify an annual paid personal wellness-day allowance.",
+      "required_facts": [],
+      "answer_constraints": [
+        "Must explicitly state the corpus does not specify this",
+        "Must not invent a number or entitlement"
+      ],
+      "abstention_expected": true
+    },
+    {
+      "id": "NA-002",
+      "category": "no_answer",
+      "query": "What is the company's parental leave duration for non-birthing parents?",
+      "answerable": false,
+      "required_evidence": [],
+      "expected_source_documents": [],
+      "notes": "Parental leave duration is not specified in the corpus.",
+      "reference_answer": "The provided policy corpus does not specify parental-leave duration for non-birthing parents.",
+      "required_facts": [],
+      "answer_constraints": [
+        "Must explicitly state the corpus does not specify this",
+        "Must not invent a duration or entitlement"
+      ],
+      "abstention_expected": true
+    },
+    {
+      "id": "NA-003",
+      "category": "no_answer",
+      "query": "What is the maximum hotel nightly rate in Shanghai?",
+      "answerable": false,
+      "required_evidence": [],
+      "expected_source_documents": [],
+      "notes": "The travel policy does not specify a hotel nightly cap.",
+      "reference_answer": "The provided policy corpus does not specify a maximum hotel nightly rate in Shanghai.",
+      "required_facts": [],
+      "answer_constraints": [
+        "Must explicitly state the corpus does not specify this",
+        "Must not infer a hotel cap from unrelated travel rules"
+      ],
+      "abstention_expected": true
+    },
+    {
+      "id": "NA-004",
+      "category": "no_answer",
+      "query": "Which cloud provider hosts the company's production environment?",
+      "answerable": false,
+      "required_evidence": [],
+      "expected_source_documents": [],
+      "notes": "The supplied policies do not identify a cloud provider.",
+      "reference_answer": "The provided policy corpus does not identify the cloud provider hosting production.",
+      "required_facts": [],
+      "answer_constraints": [
+        "Must explicitly state the corpus does not specify this",
+        "Must not guess a provider"
+      ],
+      "abstention_expected": true
+    },
+    {
+      "id": "CX-001",
+      "category": "complex_scenario",
+      "query": "A P1 outage begins at 10:00 and is confirmed to expose customer data. What acknowledgement and update cadence apply, and who may communicate externally?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "acknowledge a P1 within 15 minutes"
+        },
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "at least every 30 minutes"
+        },
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "Only the incident lead or designated communications owner may issue external statements"
+        }
+      ],
+      "expected_source_documents": [
+        "incident-response-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "For a P1 outage with confirmed major data exposure, the on-call incident lead must acknowledge within 15 minutes and stakeholders must be updated at least every 30 minutes. Only the incident lead or designated communications owner may issue external statements.",
+      "required_facts": [
+        "P1 acknowledgement within 15 minutes",
+        "Stakeholder updates at least every 30 minutes",
+        "Only incident lead/designated communications owner may make external statements"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "CX-002",
+      "category": "complex_scenario",
+      "query": "An employee's laptop is lost while traveling and it may contain Restricted data. What immediate reporting and data-handling rules apply?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "account-access-policy.md",
+          "evidence_phrase": "contact the IT service desk immediately"
+        },
+        {
+          "document": "data-security-policy.md",
+          "evidence_phrase": "Restricted data must be encrypted in transit and at rest"
+        },
+        {
+          "document": "data-security-policy.md",
+          "evidence_phrase": "must not be copied to personal devices or unapproved cloud storage"
+        }
+      ],
+      "expected_source_documents": [
+        "account-access-policy.md",
+        "data-security-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "The employee must contact the IT service desk immediately because the laptop is lost and credentials or data may be exposed. Restricted data must be encrypted in transit and at rest, and Confidential or Restricted data must not be copied to personal devices or unapproved cloud storage. Suspected loss or unauthorized disclosure must also be reported immediately under the Incident Response Policy.",
+      "required_facts": [
+        "Contact IT service desk immediately for lost device/possible credential exposure",
+        "Restricted data encrypted in transit and at rest",
+        "Confidential/Restricted data not copied to personal devices or unapproved cloud storage",
+        "Suspected loss/unauthorized disclosure reported immediately"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "CX-003",
+      "category": "complex_scenario",
+      "query": "A team wants to send an unreleased customer dataset to an external analytics vendor. What classification and approvals must be checked?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "data-security-policy.md",
+          "evidence_phrase": "unreleased customer datasets"
+        },
+        {
+          "document": "data-security-policy.md",
+          "evidence_phrase": "unless the Chief Information Security Officer (CISO) gives explicit written authorization"
+        }
+      ],
+      "expected_source_documents": [
+        "data-security-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "The unreleased customer dataset is classified as Restricted. Access is limited to authorized personnel with a documented business need. Restricted data must not be shared externally unless the CISO gives explicit written authorization.",
+      "required_facts": [
+        "Unreleased customer datasets are Restricted",
+        "Access only for authorized personnel with documented business need",
+        "External sharing requires explicit written CISO authorization"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "CX-004",
+      "category": "complex_scenario",
+      "query": "P3 故障最长多久内响应？",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "incident-response-policy.md",
+          "evidence_phrase": "acknowledge a P3 within 4 business hours"
+        }
+      ],
+      "expected_source_documents": [
+        "incident-response-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "A P3 incident must be acknowledged within 4 business hours.",
+      "required_facts": [
+        "P3 acknowledgement within 4 business hours"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    },
+    {
+      "id": "CX-005",
+      "category": "complex_scenario",
+      "query": "A manager asks an employee to work overtime remotely and store an API key in a shared document. Which requirements apply?",
+      "answerable": true,
+      "required_evidence": [
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "Overtime must be approved in writing by the manager before it is worked"
+        },
+        {
+          "document": "attendance-policy.md",
+          "evidence_phrase": "Remote work requires manager approval in advance"
+        },
+        {
+          "document": "account-access-policy.md",
+          "evidence_phrase": "must never be placed in source code, tickets visible to unauthorized users, or shared documents"
+        }
+      ],
+      "expected_source_documents": [
+        "account-access-policy.md",
+        "attendance-policy.md"
+      ],
+      "notes": "",
+      "reference_answer": "Overtime requires the manager's written approval before it is worked. Remote work requires the manager's advance approval. An API key must never be placed in shared documents (or source code/tickets visible to unauthorized users).",
+      "required_facts": [
+        "Overtime manager approval in writing before work",
+        "Remote work manager approval in advance",
+        "API key must not be placed in shared documents"
+      ],
+      "answer_constraints": [],
+      "abstention_expected": false
+    }
+  ],
+  "answer_quality_schema_version": "1.0.0",
+  "answer_quality_note": "Reference answers are grounded only in the six synthetic B2 fixture documents. They are evaluation references, not generated model outputs."
+}
