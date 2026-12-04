@@ -3,7 +3,6 @@
 from __future__ import annotations
 import argparse, json, math
 from collections import defaultdict
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +47,8 @@ def _score(value: Any, qid: str, metric: str):
     return value
 
 def validate_results(dataset_questions, payload):
+    if payload.get("schema_version", 1) != 1:
+        raise EvaluationError("Unsupported results schema_version; expected 1")
     results = payload.get("results")
     if not isinstance(results, list):
         raise EvaluationError("Results file must contain a results array")
@@ -132,7 +133,7 @@ def build_report(dataset, payload, rows):
       "report_schema_version":1,
       "dataset":{"name":dataset.get("dataset_name"),"version":dataset.get("version"),"question_count":len(questions)},
       "run":{"run_id":payload.get("run_id"),"system":payload.get("system",{}),
-             "evaluated_at":payload.get("evaluated_at"),"generated_at":datetime.now(timezone.utc).isoformat()},
+             "evaluated_at":payload.get("evaluated_at"),"generated_at":payload.get("evaluated_at")},
       "coverage":{"submitted":len(rows),"missing_question_ids":sorted(set(questions)-{r["question_id"] for r in rows}),
                  "answerable_questions":len(answered),"unanswerable_questions":len(unanswered),
                  "needs_adjudication":[r["question_id"] for r in rows if r["needs_adjudication"]]},
