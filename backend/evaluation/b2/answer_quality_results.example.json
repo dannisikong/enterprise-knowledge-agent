@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "run_id": "b2-answer-quality-manual-review-001",
+  "evaluated_at": "2026-12-04T12:00:00Z",
+  "system": {"name": "enterprise-knowledge-agent", "version": "main-commit-sha"},
+  "results": [{
+    "question_id": "SD-001",
+    "answer": "The probation period is 90 calendar days.",
+    "citations": [{"citation_id": "chunk-001", "source_document": "employee-handbook.md"}],
+    "scores": {
+      "answer_correctness": 1.0,
+      "faithfulness": 1.0,
+      "citation_precision": 1.0,
+      "citation_coverage": 1.0,
+      "abstention_accuracy": 1.0,
+      "multi_document_completeness": null
+    },
+    "reviewer": "reviewer-id",
+    "review_notes": "All required facts are present and supported.",
+    "needs_adjudication": false
+  }]
+}
