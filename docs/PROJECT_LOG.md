@@ -754,3 +754,31 @@
 - 无答案题的非空答案只提示人工复核，不自动判错；未评分/不适用分数以 null 表示并从均值分母排除。
 - 不调用 LLM 或外部 Provider，不修改检索/生成逻辑，不修改 Render 配置、不部署。
 - 本次记录为开发中；测试与 CI 结果待 PR Checks 验证，合并后再更新主分支档案。
+
+
+## 2026-12-04 — 阶段 2.2.3 答案质量评估器合并完成（PR #46）
+
+### 交付内容
+- PR #46: https://github.com/dannisikong/enterprise-knowledge-agent/pull/46，已合并至 `main`。
+- 分支：`feat/answer-quality-evaluator-223`。
+- Merge commit：`91e39e0acc35a7856654135537f634b3a26976ba`。
+- 新增 `backend/evaluation/b2/answer_quality_evaluator.py`：加载并校验人工评审结果，计算六项指标的总体/分类均值，区分已评分与未评分项，生成 JSON/Markdown 报告，并输出逐题诊断。
+- 新增 `backend/evaluation/b2/answer_quality_results.example.json`：人工评审结果录入模板。
+- 新增 `backend/evaluation/b2/tests/test_answer_quality_evaluator.py`：覆盖数据集唯一性、部分结果、未知/重复题目、非法分数、重复引用 ID、来源不匹配、拒答题人工复核提示及报告输出。
+- 更新 `docs/ANSWER_QUALITY_EVALUATION_22.md`：补充输入格式、运行命令、确定性诊断边界和解释约束。
+- 更新 Roadmap：2.2.3 标记完成；2.2.4 本地样例验证、2.2.5 正式评估运行仍待完成。
+
+### 验证状态
+- 合并已通过 GitHub PR 状态核实；merge commit 为 `91e39e0acc35a7856654135537f634b3a26976ba`。
+- 合并后 Actions run #47285332886：Frontend typecheck/build 已 success；Backend tests 在本次核验时仍为 in_progress，因此暂不记录 CI 全绿。后续以该 run 最终结果为准。
+- 评估器不调用 LLM/外部 Provider。输入中 null 分数不参与均值；部分提交会列出缺失题目。
+- 确定性检查只核对结构与来源文档身份，不证明引用片段语义上支持答案；拒答题非空答案只提示人工复核，不自动判错。
+
+### 操作边界
+- 未修改检索或答案生成算法。
+- 未修改 Render 环境变量、线上配置或部署。
+- 未运行真实答案质量评估，也未产生模型 API 调用费用。
+
+### 下一步
+- 2.2.4：确认 Backend CI 最终状态，并用样例输入执行本地端到端验证。
+- 2.2.5：使用真实系统回答进行人工评分和报告分析；任何模型辅助评审或外部模型调用须先单独确认成本与方式。
