@@ -154,7 +154,8 @@ def render_markdown(report):
       f"- Needs adjudication: {', '.join(report['coverage']['needs_adjudication']) or 'None'}","",
       "## Overall scores","","| Metric | Mean | Scored | Unscored |","|---|---:|---:|---:|"]
     for metric,v in report["overall"].items():
-        lines.append(f"| {metric} | {'—' if v['mean'] is None else f'{v[\"mean\"]:.4f}'} | {v['scored']} | {v['unscored']} |")
+        mean = "—" if v["mean"] is None else f"{v['mean']:.4f}"
+        lines.append(f"| {metric} | {mean} | {v['scored']} | {v['unscored']} |")
     lines += ["","## Scores by category",""]
     for category,summary in report["by_category"].items():
         lines += [f"### {category} ({summary['question_count']} questions)","","| Metric | Mean | Scored |","|---|---:|---:|"]
