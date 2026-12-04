@@ -718,3 +718,29 @@
 ### 下一步
 - D8b-1 已完成。D8b-2：在用户另行授权后，由用户创建 Neon Free 与 R2 免费资源，再进行逐项只读配置/权限核验；若供应商要求付款方式或存在不可控超额费用风险，停止并先确认。
 - 后续连接真实资源、配置 Render 凭证、生产数据迁移、部署和生产写入仍分别需要明确授权。
+
+
+## 2026-12-04 — 2.2.1/2.2.2 答案质量标注集与评分规范合并完成（PR #45）
+
+### 交付内容
+- PR #45：https://github.com/dannisikong/enterprise-knowledge-agent/pull/45，已合并至 `main`。
+- 分支：`feat/answer-quality-evaluation-22`。
+- Merge commit：`3ab81c556fb33283f77f8ed9e7004d14a6cd7f8d`。
+- 新增 `backend/evaluation/b2/answer_quality_dataset_b2.json`：为原有 40 道 B2 问题补充参考答案、原子必需事实、无答案约束和拒答预期。
+- 新增 `docs/ANSWER_QUALITY_EVALUATION_22.md`：定义 Answer Correctness、Faithfulness、Citation Precision、Citation Coverage、Abstention Accuracy、Multi-document Completeness 六项 0–1 评分规范，并区分确定性自动检查与人工语义判断。
+- 新增 `backend/evaluation/b2/validate_answer_quality_dataset.py`：结构校验脚本。
+- 更新 `docs/PROJECT_ROADMAP.md`：2.2.1 与 2.2.2 标记完成；2.2.3–2.2.5 保持待办。
+
+### 已完成核验
+- 40 道问题、40 个唯一 ID；原始类别、问题文本、answerable 标记、证据锚点和预期来源文档均保留。
+- 六份 fixture 文档已核对；所有原始证据短语均存在于指定文档。
+- 本次核验为只读数据一致性检查；未调用模型或外部 Provider。
+
+### 范围与边界
+- PR #45 只完成评估标注集和评分规范；没有实现评估执行器，也没有运行答案生成/评分实验。
+- 未修改检索或生成算法；未修改 Render 配置、未部署。
+- CI 最终状态未在本次合并后独立核实，不记录为全绿；以 PR Checks 页面为准。
+- 模型调用与可能产生的 API 费用，须在后续运行评估前单独确认。
+
+### 下一步
+- 进入 2.2.3：实现可重复执行的答案质量评估器，优先支持离线/人工标注结果录入和确定性检查；如需模型评审，必须单独设计费用控制、模型版本记录与人工复核。
