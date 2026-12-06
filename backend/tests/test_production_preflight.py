@@ -131,7 +131,6 @@ def test_r2_readiness_checks_bucket_access():
     assert client.called_with == {"Bucket": "private-bucket"}
 
 
-
 def test_ready_endpoint_returns_503_when_dependency_is_unavailable(monkeypatch):
     monkeypatch.setattr(main, "validate_production_configuration", lambda: None)
     monkeypatch.setattr(main, "initialize_storage", lambda: None)
