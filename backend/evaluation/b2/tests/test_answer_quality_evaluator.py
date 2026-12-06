@@ -78,7 +78,7 @@ class EvaluatorTests(unittest.TestCase):
 
     def test_empty_results_are_reported_without_division_by_zero(self):
         rows=validate_results(self.questions,{"results":[]})
-        report=build_report(self.dataset,{"run_id":"empty-run"},{"rows":rows}["rows"])
+        report=build_report(self.dataset,{"run_id":"empty-run"},rows)
         for metric in report["overall"].values():
             self.assertIsNone(metric["mean"])
             self.assertEqual(metric["scored"],0)
@@ -105,7 +105,8 @@ class EvaluatorTests(unittest.TestCase):
             self.assertEqual(report["overall"]["answer_correctness"]["mean"],1.0)
             self.assertEqual(report["overall"]["multi_document_completeness"]["scored"],0)
             self.assertIn("B2 Answer Quality Evaluation Report",markdown)
-            self.assertIn("39",markdown)
+            self.assertIn("Missing IDs: SD-002",markdown)
+            self.assertEqual(len(report["coverage"]["missing_question_ids"]),39)
 
     def test_empty_answer_diagnostic(self):
         row=self.sample(answer="")
