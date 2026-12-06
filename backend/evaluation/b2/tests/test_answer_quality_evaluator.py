@@ -1,10 +1,12 @@
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from answer_quality_evaluator import (EvaluationError, build_report, deterministic_checks,
-    load_json, render_markdown, validate_dataset, validate_results)
+    evaluate, load_json, render_markdown, validate_dataset, validate_results)
 
 BASE = Path(__file__).resolve().parents[1]
 
@@ -73,6 +75,41 @@ class EvaluatorTests(unittest.TestCase):
         report=build_report(self.dataset,{"run_id":"manual-1"},rows)
         self.assertEqual(len(report["coverage"]["missing_question_ids"]),39)
         self.assertIn("Deterministic diagnostics",render_markdown(report))
+
+    def test_empty_results_are_reported_without_division_by_zero(self):
+        rows=validate_results(self.questions,{"results":[]})
+        report=build_report(self.dataset,{"run_id":"empty-run"},rows)
+        for metric in report["overall"].values():
+            self.assertIsNone(metric["mean"])
+            self.assertEqual(metric["scored"],0)
+            self.assertEqual(metric["unscored"],0)
+        self.assertEqual(report["coverage"]["submitted"],0)
+        self.assertEqual(len(report["coverage"]["missing_question_ids"]),40)
+
+    def test_evaluate_writes_parseable_json_and_markdown_reports(self):
+        payload={"run_id":"e2e-smoke","system":{"name":"test-system"},
+                 "results":[self.sample()]}
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp=Path(temp_dir)
+            results_path=temp/"results.json"
+            output_dir=temp/"reports"
+            results_path.write_text(json.dumps(payload),encoding="utf-8")
+            json_path,markdown_path=evaluate(
+                BASE/"answer_quality_dataset_b2.json",results_path,output_dir)
+            self.assertTrue(json_path.is_file())
+            self.assertTrue(markdown_path.is_file())
+            report=json.loads(json_path.read_text(encoding="utf-8"))
+            markdown=markdown_path.read_text(encoding="utf-8")
+            self.assertEqual(report["run"]["run_id"],"e2e-smoke")
+            self.assertEqual(report["coverage"]["submitted"],1)
+            self.assertEqual(report["overall"]["answer_correctness"]["mean"],1.0)
+            self.assertEqual(report["overall"]["multi_document_completeness"]["scored"],0)
+            self.assertIn("B2 Answer Quality Evaluation Report",markdown)
+            missing_line=next(line for line in markdown.splitlines() if line.startswith("- Missing IDs: "))
+            missing_ids=missing_line.removeprefix("- Missing IDs: ").split(", ")
+            self.assertIn("SD-002",missing_ids)
+            self.assertEqual(len(missing_ids),39)
+            self.assertEqual(len(report["coverage"]["missing_question_ids"]),39)
 
     def test_empty_answer_diagnostic(self):
         row=self.sample(answer="")
