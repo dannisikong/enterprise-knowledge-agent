@@ -829,7 +829,7 @@
 
 ### CI 状态
 - GitHub Actions run #47644060680。
-- 最近一次检查时 Backend tests 与 Frontend typecheck/build 均为 `in_progress`；尚未确认最终结论，不标记 CI 通过。
+- GitHub Actions run #47644060680：Backend tests、Frontend typecheck/build、Storage cutover drill report 全部 `success`。
 
 ### 下一步
 - A2：增加明确的 Demo 运行时保护，确认 `APP_ENV=demo` 下 SQLite + LocalObjectStorage 的选择和预检行为；保留 production fail-closed 安全边界。
