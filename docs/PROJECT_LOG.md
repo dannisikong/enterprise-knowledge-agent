@@ -782,3 +782,29 @@
 ### 下一步
 - 2.2.4：确认 Backend CI 最终状态，并用样例输入执行本地端到端验证。
 - 2.2.5：使用真实系统回答进行人工评分和报告分析；任何模型辅助评审或外部模型调用须先单独确认成本与方式。
+
+
+## 2026-12-06 — 阶段 2.2.4 答案质量评估器自动化验证合并完成（PR #47）
+
+### 交付内容
+- PR #47：https://github.com/dannisikong/enterprise-knowledge-agent/pull/47，已合并至 `main`。
+- 分支：`verify/answer-quality-evaluator-224`；最终 Head SHA：`af8f7dee9c4feee8612db6743e19cbc3d29adc44`。
+- Merge commit：`b92ab0ef402489834ab38159e2d4a7c6c9083ef9`。
+- 在 `backend/evaluation/b2/tests/test_answer_quality_evaluator.py` 补充空评分提交和端到端报告生成测试。
+- 空评分场景验证各指标均值为 null、已评分/未评分计数为 0、提交覆盖率为 0、缺失题目数为 40，且不会发生除零错误。
+- 端到端测试调用评估器生成 JSON 与 Markdown 报告，验证 JSON 可解析、run_id、覆盖率、指标统计和 Markdown 报告内容；从 Markdown 缺失 ID 列表中解析并校验缺失题目，而不是依赖固定顺序。
+
+### CI 验证
+- GitHub Actions Run #47613907739：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47613907739，最终所有 Job 均 success。
+- Backend tests：成功；包括后端单元测试、PostgreSQL Alembic migration 和 PostgreSQL 16 integration tests。
+- Frontend typecheck and build：成功；包含前端测试与构建。
+- Storage cutover drill report：成功；报告生成与 Artifact 上传成功。
+
+### 操作边界
+- 本次只增加自动化测试，没有调用 LLM 或外部 Provider，不产生模型 API 调用费用。
+- 未修改检索/答案生成算法，未修改 Render 环境变量、线上配置或部署。
+- 该 CI 端到端测试使用测试样例，不等于已对线上真实回答完成答案质量评分。
+
+### 下一步
+- 进入 2.2.5：从真实系统 Trace 中选取 B2 对应问题的回答，按六项评分规范进行人工评分，运行评估器生成质量报告并分析失败类别。
+- 任何模型辅助评审或外部模型调用，须先单独确认模型、费用和运行方式；优先使用离线人工评分，保持免费 Demo 约束。
