@@ -105,7 +105,10 @@ class EvaluatorTests(unittest.TestCase):
             self.assertEqual(report["overall"]["answer_correctness"]["mean"],1.0)
             self.assertEqual(report["overall"]["multi_document_completeness"]["scored"],0)
             self.assertIn("B2 Answer Quality Evaluation Report",markdown)
-            self.assertIn("Missing IDs: SD-002",markdown)
+            missing_line=next(line for line in markdown.splitlines() if line.startswith("- Missing IDs: "))
+            missing_ids=missing_line.removeprefix("- Missing IDs: ").split(", ")
+            self.assertIn("SD-002",missing_ids)
+            self.assertEqual(len(missing_ids),39)
             self.assertEqual(len(report["coverage"]["missing_question_ids"]),39)
 
     def test_empty_answer_diagnostic(self):
