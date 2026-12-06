@@ -167,7 +167,7 @@
 
 | 子阶段 | 分支 | 内容 | 状态 |
 |---|---|---|---|
-| A1 | `chore/free-demo-storage-profile-a1` | 环境模板默认值与免费 Demo 存储架构说明 | 已合并（PR #48，merge commit `3e34662383d2fac38c8f7b0a53aba250a113264b`；CI 尚在运行，结果待核实；未部署） |
+| A1 | `chore/free-demo-storage-profile-a1` | 环境模板默认值与免费 Demo 存储架构说明 | 已合并（PR #48，merge commit `3e34662383d2fac38c8f7b0a53aba250a113264b`；CI 全部成功（GitHub Actions run #47644060680）；未部署） |
 | A2 | 待规划 | 增加 Demo 模式运行时保护，避免误将云端 DATABASE_URL / R2 配置作为默认依赖；核对生产预检和就绪检查的模式边界 | 待开始 |
 | A3 | 待规划 | 六份受版本控制的演示样例文档幂等初始化/恢复，不覆盖用户数据 | 待开始 |
 | A4 | 待规划 | 检测 SQLite/本地源文件缺失，向用户/管理员提供明确状态和恢复提示 | 待开始 |
@@ -178,7 +178,7 @@ A1 交付边界：
 - `backend/.env.example` 示例改为 `APP_ENV=demo`、`STORAGE_BACKEND=local`；SQLite 通过不设置 `DATABASE_URL` 选择。
 - 新增 `docs/FREE_DEMO_STORAGE_PROFILE_A1.md`，记录免费 Demo 架构、临时存储风险、费用边界和后续阶段。
 - A1 仅修改环境变量模板与文档；没有运行时代码变更、资源创建、Render 配置修改、生产数据迁移或部署。
-- PR #48 已由用户确认合并；GitHub Actions run #47644060680 在最近一次核实时 Backend tests 和 Frontend typecheck/build 仍处于 in_progress，CI 结果尚不能标记通过。
+- PR #48 已由用户确认合并；GitHub Actions run #47644060680 在GitHub Actions run #47644060680：Backend tests、Frontend typecheck/build、Storage cutover drill report 全部 success。
 
 ## 阶段 E：部署与线上验收
 
