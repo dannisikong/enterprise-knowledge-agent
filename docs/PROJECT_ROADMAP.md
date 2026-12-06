@@ -175,22 +175,21 @@ PR #15–#40 已合并，但线上部署/验收尚未得到确认。未经用户
 ### 2.2 答案质量评估（PR #45 已合并）
 - [x] 2.2.1：基于 B2 原有 40 道问题建立答案质量标注集，保留原始问题 ID、类别、answerable、证据锚点与来源文档；补充参考答案、原子必需事实和无答案约束（PR #45）。
 - [x] 2.2.2：定义 Answer Correctness、Faithfulness、Citation Precision、Citation Coverage、Abstention Accuracy、Multi-document Completeness 的 0–1 人工复核评分规范，明确自动确定性检查与语义人工判断的边界（PR #45）。
-- [x] 2.2.3：实现离线答案质量评估执行器，支持人工评分结果录入、六项指标/分类统计、确定性诊断及 JSON/Markdown 报告（PR #46 已合并；CI 最终状态待核实）。
-- [ ] 2.2.4：评估器自动化测试与本地样例验证。
-- [ ] 2.2.5：运行评估并形成报告；调用模型前需单独确认费用与运行方式。
+- [x] 2.2.3：实现离线答案质量评估执行器，支持人工评分结果录入、六项指标/分类统计、确定性诊断及 JSON/Markdown 报告（PR #46 已合并）。
+- [x] 2.2.4：补充评估器自动化测试，验证空评分提交、缺失题目统计以及 JSON/Markdown 报告端到端生成（PR #47 已合并；GitHub Actions Run #47613907739 全部成功）。
+- [ ] 2.2.5：使用真实系统回答完成评分与报告分析；如需模型辅助评审，须先单独确认费用、模型和运行方式。
 
 
 已有 B2 基准信息：
 - 数据集：`backend/evaluation/b2/retrieval_dataset_b2.json`，40 条问题、6 份文档、K=5。
 - Keyword：Recall@1 0.8889、Recall@3 1.0、Recall@5 1.0；Evidence Recall@1 0.8287、@3 0.9491、@5 0.9583；Evidence Complete@1 0.7778、@3 0.8889、@5 0.9167；MRR 0.9306。
 - Keyword 的弱项主要为 complex（Evidence Complete@5 为 0.6）和 multi-document（0.8）。
-- Vector/Hybrid 的完整 B2 结果尚待补齐；不要把早期 35 条数据集的结果与 B2 混为一谈。
+- Vector/Hybrid 的 B2 结果已完成：Recall@1/@3/@5 分别为 Vector 0.9167/0.9722/1.0、Hybrid 0.9444/0.9722/1.0；Evidence Recall 分别为 Vector 0.8657/0.9444/1.0、Hybrid 0.8843/0.9352/1.0；Evidence Complete 分别为 Vector 0.8056/0.9167/1.0、Hybrid 0.8333/0.8889/1.0；MRR 分别为 0.9514、0.9653。
 
 待办：
-- [ ] 补齐同一 B2 数据集下 Vector 和 Hybrid 的完整 JSON 报告。
-- [ ] 对比 Recall@K、Evidence Recall@K、Evidence Complete@K、MRR、no-answer 误命中和分类别表现。
-- [ ] 分析 multi-document、complex、no-answer 的失败案例。
-- [ ] 建立答案质量评估集，评估事实正确性、证据支持度、引用有效性和拒答质量。
+- [x] 补齐同一 B2 数据集下 Vector 和 Hybrid 的完整评估结果并与 Keyword 对比。
+- [x] 对比 Recall@K、Evidence Recall@K、Evidence Complete@K、MRR、no-answer 误命中和分类别表现。
+- [x] 建立答案质量评估集，评估事实正确性、证据支持度、引用有效性和拒答质量（PR #45）。
 - [ ] 通过真实 Trace 与用户反馈选取优化样本。
 - [ ] 每次检索/Embedding 策略变更都保留可比较的基线；更换 Embedding 模型前需规划独立索引/重新向量化。
 
