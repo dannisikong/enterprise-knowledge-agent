@@ -808,3 +808,30 @@
 ### 下一步
 - 进入 2.2.5：从真实系统 Trace 中选取 B2 对应问题的回答，按六项评分规范进行人工评分，运行评估器生成质量报告并分析失败类别。
 - 任何模型辅助评审或外部模型调用，须先单独确认模型、费用和运行方式；优先使用离线人工评分，保持免费 Demo 约束。
+
+
+## 2026-12-06 — 免费 Demo 存储架构决策与 A1 合并（PR #48）
+
+### 架构决策
+- 用户明确表示无法承担 Cloudflare 费用，求职 Demo 采用方案 A：不依赖 Cloudflare R2 或 Neon PostgreSQL，默认使用 Render Free 本地 SQLite + LocalObjectStorage，接受临时文件系统可能丢失数据。
+- PostgreSQL、R2、迁移和备份/恢复实现保留为可选扩展能力，不作为当前 Demo 的运行前提。
+- 不创建付费资源，不配置 Cloudflare R2/Neon，不修改 Render 环境变量，不迁移生产数据，不部署。
+- Render Free 本地 SQLite、上传文件、Trace、会话等可能因重启、重新部署或实例替换而丢失；本地加密备份是手动操作，不是自动异地灾备。
+- 模型/Embedding/Reranker API 可能单独产生调用费用，存储零费用不代表第三方模型调用免费。
+
+### A1 交付
+- PR #48：[A1: define zero-cost demo storage profile](https://github.com/dannisikong/enterprise-knowledge-agent/pull/48)，已合并至 main。
+- 分支：`chore/free-demo-storage-profile-a1`。
+- Merge commit：`3e34662383d2fac38c8f7b0a53aba250a113264b`。
+- `backend/.env.example` 示例配置更新为 `APP_ENV=demo`、`STORAGE_BACKEND=local`；不设置 `DATABASE_URL` 时使用 SQLite。
+- 新增 `docs/FREE_DEMO_STORAGE_PROFILE_A1.md`，记录架构选择、临时存储限制、成本边界和后续阶段。
+- A1 只改环境模板与文档，没有改运行时逻辑、创建云资源、修改 Render 配置或部署。
+
+### CI 状态
+- GitHub Actions run #47644060680。
+- 最近一次检查时 Backend tests 与 Frontend typecheck/build 均为 `in_progress`；尚未确认最终结论，不标记 CI 通过。
+
+### 下一步
+- A2：增加明确的 Demo 运行时保护，确认 `APP_ENV=demo` 下 SQLite + LocalObjectStorage 的选择和预检行为；保留 production fail-closed 安全边界。
+- A2 开发前先给出具体实现方案并等待用户确认；每个阶段仍独立分支/PR，CI 通过后由用户决定是否合并。
+- 不部署、不修改 Render 环境变量，除非用户另行明确授权。
