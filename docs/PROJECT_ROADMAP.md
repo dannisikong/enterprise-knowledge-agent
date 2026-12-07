@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A4 已合并；A5–A6 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
-| P0 | E：PR #15–#52 线上部署与验收 | 待验收 | PR #15–#52 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A5 已合并；A6 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
+| P0 | E：PR #15–#54 线上部署与验收 | 待验收 | PR #15–#52 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 检索评估 | 已完成（离线基准结果已归档） | Keyword、Vector、Hybrid 三种模式的 Recall、Evidence Recall、Evidence Complete 和 MRR 已完成对比 |
 | P1 | 答案质量评估 | 进行中（2.2.1–2.2.4 已完成；2.2.5 待真实 Trace） | 标注集、评分规范、离线评估器和自动化验证已合并；尚无真实回答可供人工评分 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -103,7 +103,7 @@
 
 **备份与恢复目标（免费 Demo 配置）**：
 - 不承诺生产级 RPO/RTO；此前 RPO 24 小时、RTO 4 小时仅为生产级设计目标，未在真实服务上验证，不适用于当前免费 Demo 方案。
-- A5a 已提供 SQLite + LocalObjectStorage 的本地手动加密备份/隔离恢复 CLI；A5b 计划另行提供管理员认证保护的备份下载。
+- A5a 已提供 SQLite + LocalObjectStorage 的本地手动加密备份/隔离恢复 CLI；A5b 已提供管理员认证保护的手动备份下载。
 - 备份密钥由用户独立保管；不要与备份文件放在同一位置。丢失密钥将无法恢复。
 - 不配置付费独立云备份目标，不承诺自动异地备份；恢复只能先到全新隔离目录，在线覆盖恢复不在当前范围。
 
@@ -173,7 +173,7 @@
 | A3 | `feat/demo-corpus-seed-a3` | 六份受版本控制的演示样例文档按 Session 幂等初始化/恢复，不覆盖用户数据 | 已完成（PR #50 已合并；CI 全部成功；尚未部署） |
 | A4 | `feat/demo-storage-health-a4` + `feat/demo-storage-health-ui-a4` | 后端只读状态检测、前端状态面板、恢复边界提示与 H5 适配 | 已完成（PR #51、#52 已合并；CI 全部成功；尚未部署） |
 | A5a | `feat/demo-backup-core-a5a` | SQLite 一致性快照、本地对象全量备份、AES-256-GCM 加密、Manifest/SHA-256 校验及隔离恢复 CLI | 已完成（PR #53 已合并；CI 全部成功；未部署） |
-| A5b | `feat/demo-backup-download-a5b` | 管理员认证保护的手动备份下载、跨进程写入屏障、一次性下载凭证与后台操作界面 | 待用户审核（PR #54；CI Run #47773784627 全部成功；未合并） |
+| A5b | `feat/demo-backup-download-a5b` | 管理员认证保护的手动备份下载、跨进程写入屏障、一次性下载凭证与后台操作界面 | 已完成（PR #54 已合并；CI Run #47774056190 全部成功；未部署） |
 | A6 | 待规划 | 全量自动化测试、文档清理与求职 Demo 验收 | 待开始 |
 
 A1 交付边界：
@@ -341,3 +341,15 @@ D8b-1（PR #44）已将当前求职 Demo 的目标调整为 Neon Free + Cloudfla
 - 新增 `backend/tests/test_demo_storage_health.py`，覆盖未初始化/已初始化样例、pending Embedding、样例源对象缺失、SQLite 缺失且不自动创建等场景。
 - GitHub Actions Run #47752909699：Backend tests、Frontend typecheck and build、Storage cutover drill report 全部 `success`。
 - PR #51 只完成后端状态检测；前端状态展示仍由 PR #52 完成。未部署、未修改 Render 配置。
+
+
+### A5b 交付边界（PR #54）
+- PR #54：[A5b: add secure administrator Demo backup download](https://github.com/dannisikong/enterprise-knowledge-agent/pull/54)，已 squash merge 至 `main`。
+- 分支：`feat/demo-backup-download-a5b`；最终 Head SHA：`75aa5a0c69b394bf127ef9883655ec203bc73af5`；Squash merge commit：`531a943f4fe0fb8b38a043086a2961730f9307ba`。
+- 管理后台新增手动加密备份入口与下载接口；仅允许 Demo + SQLite + LocalObjectStorage，并要求有效的 Base64 32-byte `BACKUP_ENCRYPTION_KEY`。
+- 备份前通过共享/独占本地文件锁协调共享同一数据卷的 HTTP 请求，等待在途请求完成；快照期间普通请求（包括读取）短暂返回 503，等待超过 30 秒则拒绝备份。
+- 备份 ZIP 包含 A5a Manifest、加密数据库和加密对象归档；下载凭证为短时、一次性 HttpOnly Cookie，不出现在 URL 或 JavaScript；采用流式下载并清理临时包。
+- GitHub Actions Run #47774056190：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47774056190，最终 `completed / success`：Backend 277 passed / 6 skipped；PostgreSQL migration 成功、PostgreSQL 16 integration 17 passed；Frontend 5 tests passed、typecheck/build 成功；Storage cutover drill report passed。
+- 该锁仅协调共享同一台机器/数据卷的进程，不是跨主机分布式锁；备份临时包位于本地临时文件系统，Render Free 重启/实例替换可能导致文件丢失，下载后必须另存到独立设备/介质。
+- 不包含自动定时备份、云备份、在线覆盖恢复；不会调用 LLM/Embedding Provider。未创建云资源、未迁移生产数据、未修改 Render 环境变量或部署。
+- A5b 已完成代码合并与 CI 验证，尚未部署/线上验收。A6（全量自动化测试、文档清理与求职 Demo 验收）仍待规划。
