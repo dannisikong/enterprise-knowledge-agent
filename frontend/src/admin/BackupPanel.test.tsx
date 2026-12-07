@@ -36,7 +36,7 @@ describe("BackupPanel failure and loading states", () => {
 
     expect(await screen.findByText("备份配置不完整，请检查加密密钥。")).toBeTruthy();
     expect(downloadAdminBackup).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /生成并下载加密备份/ })).toBeEnabled();
+    expect((screen.getByRole("button", { name: /生成并下载加密备份/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("prevents duplicate backup requests while generation is pending", async () => {
@@ -51,7 +51,7 @@ describe("BackupPanel failure and loading states", () => {
     const button = screen.getByRole("button", { name: /生成并下载加密备份/ });
     fireEvent.click(button);
 
-    expect(button).toBeDisabled();
+    expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("备份期间其他请求可能暂时收到服务繁忙提示，请不要关闭此页面。")).toBeTruthy();
     fireEvent.click(button);
     expect(createAdminBackup).toHaveBeenCalledTimes(1);
