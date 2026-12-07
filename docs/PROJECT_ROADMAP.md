@@ -16,7 +16,7 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A5、A6a、A6b-1 已合并；A6b-2/A6b-3/A6c 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
+| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A5、A6a、A6b-1、A6b-2 已合并；A6b-3/A6c 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
 | P0 | E：PR #15–#55 线上部署与验收 | 待验收 | PR #15–#55 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 检索评估 | 已完成（离线基准结果已归档） | Keyword、Vector、Hybrid 三种模式的 Recall、Evidence Recall、Evidence Complete 和 MRR 已完成对比 |
 | P1 | 答案质量评估 | 进行中（2.2.1–2.2.4 已完成；2.2.5 待真实 Trace） | 标注集、评分规范、离线评估器和自动化验证已合并；尚无真实回答可供人工评分 |
@@ -389,3 +389,18 @@ D8b-1（PR #44）已将当前求职 Demo 的目标调整为 Neon Free + Cloudfla
 - 未调用真实模型 API，未创建付费资源，未修改 Render 环境变量/线上配置，未部署，未迁移生产数据。
 - A6b-1 已完成并合并；A6b-2 前后端关键交互验证、A6b-3 完整流程回归与报告仍待实施。
 - A6c 文档和作品集收尾仍待实施；答案质量评估 2.2.5 仍需真实 Trace 和人工评分。
+
+
+## 2026-12-07 — A6b-2 前端关键交互自动化测试合并完成（PR #57）
+
+- PR #57：[test: cover A6b frontend upload and chat flows](https://github.com/dannisikong/enterprise-knowledge-agent/pull/57)，已于 2026-12-07 合并至 `main`。
+- 分支：`test/a6b-frontend-flow`；最终提交：`d535a6d3c123456a59b5b999241dba06d3aae609`。
+- 新增 `frontend/src/App.flow.test.tsx`，覆盖三个前端关键交互：
+  - 文档上传成功、解析/分块提示及文档列表刷新。
+  - 上传失败提示、文件输入重置和重试入口。
+  - SSE 流式回答、引用标记展示及引用证据展开。
+- 测试使用 mock API、内存 SSE 流和 jsdom，不访问真实后端、不调用 LLM/Embedding API、不使用付费测试服务。
+- GitHub Actions Run #47801919437（Run #304）：Backend tests、Frontend typecheck and build、Storage cutover drill report 三个 Job 全部 success。
+- PR 初始测试曾发现引用展开断言不符合现有 UI 交互；已调整为通过来源文档控件展开证据，并在最终提交 CI 中通过。
+- 仅新增前端测试，没有修改运行时业务逻辑；未创建资源、未修改 Render 配置、未部署、未迁移生产数据。
+- A6b-2 已完成并合并；下一步 A6b-3 完整流程回归与测试报告，随后 A6c 文档和求职作品集收尾。答案质量评估 2.2.5 仍需真实 Trace 和人工评分。
