@@ -16,6 +16,7 @@ from app.storage.object_storage import ObjectStorageError
 from app.storage.production_preflight import runtime_readiness, validate_production_configuration
 
 from app.services.demo_corpus_service import initialize_demo_corpus
+from app.services.demo_storage_health_service import get_demo_storage_status
 from app.services.document_service import (
     get_document_text,
     get_object_storage,
@@ -716,6 +717,15 @@ async def chat_stream(request: ChatRequest, session: dict = Depends(require_sess
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+@app.get("/demo/status", tags=["demo"])
+async def demo_storage_status(session: dict = Depends(require_session)) -> dict:
+    try:
+        return get_demo_storage_status(session["id"])
+    except Exception as error:
+        logger.warning("Demo storage status check failed for session %s", session["id"])
+        raise HTTPException(status_code=503, detail="Demo storage status is temporarily unavailable.") from error
+
 
 @app.post("/demo/corpus/initialize", tags=["demo"])
 async def initialize_demo_corpus_route(session: dict = Depends(require_session)) -> dict:
