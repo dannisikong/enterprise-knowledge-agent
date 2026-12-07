@@ -56,6 +56,7 @@ describe("A6b frontend user flows", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    Element.prototype.scrollIntoView = vi.fn();
   });
 
   afterEach(() => cleanup());
