@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A2 已合并；A3–A6 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
-| P0 | E：PR #15–#49 线上部署与验收 | 待验收 | PR #15–#49 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A3 已合并；A4–A6 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
+| P0 | E：PR #15–#50 线上部署与验收 | 待验收 | PR #15–#49 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 检索评估 | 已完成（离线基准结果已归档） | Keyword、Vector、Hybrid 三种模式的 Recall、Evidence Recall、Evidence Complete 和 MRR 已完成对比 |
 | P1 | 答案质量评估 | 进行中（2.2.1–2.2.4 已完成；2.2.5 待真实 Trace） | 标注集、评分规范、离线评估器和自动化验证已合并；尚无真实回答可供人工评分 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -169,7 +169,7 @@
 |---|---|---|---|
 | A1 | `chore/free-demo-storage-profile-a1` | 环境模板默认值与免费 Demo 存储架构说明 | 已合并（PR #48，merge commit `3e34662383d2fac38c8f7b0a53aba250a113264b`；CI 全部成功（GitHub Actions run #47644060680）；未部署） |
 | A2 | `feat/demo-runtime-safeguards-a2` | 增加 Demo 模式运行时保护，拒绝云端 DATABASE_URL / R2 选择器；保留 production fail-closed 预检 | 已合并（PR #49；CI 全部成功，GitHub Actions run #47645365491；未部署） |
-| A3 | 待规划 | 六份受版本控制的演示样例文档幂等初始化/恢复，不覆盖用户数据 | 待开始 |
+| A3 | `feat/demo-corpus-seed-a3` | 六份受版本控制的演示样例文档按 Session 幂等初始化/恢复，不覆盖用户数据 | 已完成（PR #50 已合并；CI 全部成功；尚未部署） |
 | A4 | 待规划 | 检测 SQLite/本地源文件缺失，向用户/管理员提供明确状态和恢复提示 | 待开始 |
 | A5 | 待规划 | 验证本地加密备份/恢复在免费 Demo 模式下的可操作路径，明确非自动备份边界 | 待开始 |
 | A6 | 待规划 | 全量自动化测试、文档清理与求职 Demo 验收 | 待开始 |
@@ -190,7 +190,7 @@ A2 交付边界（PR #49）：
 
 ## 阶段 E：部署与线上验收
 
-PR #15–#49 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
+PR #15–#50 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
 
 待办：
 - [ ] 确认目标部署版本与 PR #15–#20 对应的 main 代码。
@@ -286,3 +286,20 @@ D8a 交付：
 重要边界：D8a 预检仅证明本地进程环境变量的存在性和基本格式，不证明云资源真实存在、权限有效、网络可达或备份可恢复。未创建 Neon/R2/B2 资源，未连接真实服务，未读取/导出/迁移 Render 数据，未执行生产备份/恢复，未修改 Render 环境变量或部署。
 
 D8b-1（PR #44）已将当前求职 Demo 的目标调整为 Neon Free + Cloudflare R2 免费额度 + 手动本地加密备份。后续 D8b-2 仅在用户单独授权后逐项创建/核验资源；任何凭证配置、生产数据访问、备份、迁移、Render 配置变更及部署仍需分别明确授权。
+
+
+### A3 交付边界（PR #50）
+- PR #50 已合并至 main，merge commit：`dfc5c862f8ad2734bac3ca9ef4c65eca69285abc`。
+- 新增 `backend/app/services/demo_corpus_service.py`：复用 `backend/evaluation/b2/documents/` 中六份 Markdown 样例，按当前 Session + 稳定 fixture key 记录初始化状态；重复执行幂等，样例记录/分块或本地源对象缺失时可在用户显式触发后恢复。
+- 新增 `POST /demo/corpus/initialize`，使用现有 Session 认证；前端知识库文档区域增加“初始化 / 恢复演示样例”操作和 Render Free 临时存储提示。
+- 样例身份不依赖文件名，因此不会覆盖用户上传的同名文档；每个 Session 独立拥有自己的六份样例。
+- 初始化/恢复不调用 Embedding、LLM、Reranker 或其他外部 Provider；新建/重建的 chunks 标记为 embedding pending，可先使用关键词检索。
+- 新增 `backend/tests/test_demo_corpus.py`，覆盖首次导入、幂等、Session 隔离、同名用户文件保护、删除后恢复、本地对象缺失恢复及不调用 Embedding provider。
+- 新增 `docs/DEMO_CORPUS_A3.md`，说明 API、恢复行为和数据丢失边界。
+- GitHub Actions Run #47749471233：Backend tests、Frontend typecheck and build、Storage cutover drill report 三个 Job 全部 success。
+- 本功能只恢复仓库内六份演示样例；若 SQLite 和 Session 一并丢失，需要新建 Session 重新初始化，不能恢复旧会话、聊天历史、用户上传或 Trace。
+- 未创建云资源、未调用外部模型 API、未读取/迁移生产数据、未修改 Render 环境变量或部署。
+
+### A3 后续
+- A3 已完成代码合并与 CI 验证，未部署。
+- A4：检测 SQLite/本地源文件缺失并展示明确的状态/恢复提示；开始前先给出方案和 PR 计划，等待用户确认。
