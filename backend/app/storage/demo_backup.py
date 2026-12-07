@@ -247,7 +247,7 @@ def _verified_artifact(manifest: BackupManifest, component: str, expected_key: s
     return item
 
 
-def _verify_ciphertext(backup: LocalBackupStorage, artifact: dict[str, Any], target: Path) -> None:
+def _verify_ciphertext(backup: LocalBackupStorage, artifact: dict[str, Any], target: Path, key: bytes) -> None:
     key = artifact.get("key")
     if not isinstance(key, str) or key.startswith("/") or any(part in {"", ".", ".."} for part in key.split("/")) or "\\" in key:
         raise DemoBackupError("Backup manifest contains an unsafe artifact path.")
@@ -257,10 +257,9 @@ def _verify_ciphertext(backup: LocalBackupStorage, artifact: dict[str, Any], tar
     if source.stat().st_size != artifact["size"] or _sha256_file(source) != artifact["sha256"]:
         raise DemoBackupError("Encrypted backup artifact failed size or SHA-256 verification.")
     target.parent.mkdir(parents=True, exist_ok=True)
-    decrypt_backup_file(source, target, _ACTIVE_KEY)
+    decrypt_backup_file(source, target, key)
 
 
-_ACTIVE_KEY = b""
 
 
 def _restore_sqlite(plain_database: Path, destination: Path) -> None:
@@ -341,7 +340,6 @@ def restore_demo_backup(
     encryption_key: bytes,
 ) -> dict[str, Any]:
     """Restore into a brand-new directory; never overwrite live application data."""
-    global _ACTIVE_KEY
     if len(encryption_key) != 32:
         raise DemoBackupError("Backup encryption key must contain exactly 32 bytes.")
     backup_root = Path(backup_directory).expanduser().resolve()
@@ -364,13 +362,12 @@ def restore_demo_backup(
     staging = Path(tempfile.mkdtemp(prefix=f".{output.name}.restore-", dir=output.parent))
     plain_database = staging / ".work" / "knowledge.db"
     plain_objects = staging / ".work" / "objects.tar.gz"
-    _ACTIVE_KEY = encryption_key
     try:
         backup = LocalBackupStorage(backup_root)
         database_artifact = _verified_artifact(manifest, "database", _DATABASE_ARTIFACT)
         objects_artifact = _verified_artifact(manifest, "objects", _OBJECTS_ARTIFACT)
-        _verify_ciphertext(backup, database_artifact, plain_database)
-        _verify_ciphertext(backup, objects_artifact, plain_objects)
+        _verify_ciphertext(backup, database_artifact, plain_database, encryption_key)
+        _verify_ciphertext(backup, objects_artifact, plain_objects, encryption_key)
 
         _restore_sqlite(plain_database, staging / "knowledge.db")
         object_summary = _restore_objects_archive(plain_objects, staging / "uploads")
@@ -388,8 +385,6 @@ def restore_demo_backup(
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
         raise
-    finally:
-        _ACTIVE_KEY = b""
 
 
 def _keygen() -> None:
