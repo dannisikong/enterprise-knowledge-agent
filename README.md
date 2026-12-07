@@ -1,101 +1,75 @@
 # Enterprise Knowledge Agent
 
-企业知识库助手 Demo：从企业文档上传、解析、分块，到混合检索、Reranker 和带来源引用的 RAG 问答。
+An enterprise knowledge-base RAG assistant built with React, TypeScript and FastAPI. It demonstrates the full application path from document ingestion and indexing to hybrid retrieval, grounded streaming answers, citations, session isolation, observability and secure Demo backup.
 
-## Tech stack
+> **Free Demo profile:** SQLite + local filesystem object storage. Render Free filesystems are ephemeral. This is a portfolio/demo deployment, not a durable production service. Do not upload confidential or irreplaceable documents.
 
-- Frontend: React 18, TypeScript, Vite
-- Backend: Python 3.12, FastAPI
-- Parsing: pypdf, python-docx
-- Chunking: overlapping character chunks with paragraph/sentence boundary preference
-- Embeddings: OpenAI-compatible Embeddings API (optional)
-- Local persistence: SQLite
-- Hybrid ranking: Reciprocal Rank Fusion (RRF)
-- Optional reranking: Cohere v2-compatible rerank API
-- Answer generation: OpenAI-compatible Chat Completions API
-- Streaming: Server-Sent Events (SSE)
+## At a glance
 
-## Current capabilities
+- **Frontend:** React 18, TypeScript, Vite
+- **Backend:** Python 3.12, FastAPI
+- **Document ingestion:** PDF, DOCX, TXT, Markdown; ZIP batch import
+- **Chunking:** overlapping chunks with paragraph/sentence boundary preference
+- **Retrieval:** Keyword, Vector and Hybrid (Reciprocal Rank Fusion)
+- **Optional ranking:** provider-backed reranking
+- **Generation:** OpenAI-compatible Chat Completions API with SSE streaming
+- **Persistence (free Demo):** SQLite + LocalObjectStorage
+- **Operations:** anonymous Session isolation, conversation history, Trace diagnostics, feedback, admin monitoring and manual encrypted backup
 
-1. Upload PDF, DOCX, TXT and Markdown files (10 MB per file).
-2. Extract readable text and persist original files locally.
-3. Split extracted text into chunks (default 800 characters, 120-character overlap).
-4. Optionally generate embeddings and persist vectors with each chunk.
-5. Compare keyword retrieval, vector cosine similarity and hybrid retrieval.
-6. Fuse independent keyword/vector rankings with RRF; optionally rerank candidates.
-7. Generate grounded answers from retrieved chunks and attach numbered source citations.
-8. Stream answer tokens and source metadata over SSE.\n9. Give each visitor an isolated temporary knowledge base using an anonymous session token.\n10. Let visitors supply their own chat model API key, Base URL and model name for the current page session.
+## Main capabilities
 
-## Run in GitHub Codespaces
+1. Upload and parse documents; inspect document/chunk/index status.
+2. Split extracted text into overlapping chunks and optionally generate embeddings.
+3. Compare Keyword, Vector and Hybrid retrieval; optionally rerank candidates.
+4. Stream grounded answers with source references and multi-turn conversation context.
+5. Isolate documents and conversations by anonymous Session.
+6. Inspect request-level Trace information, retrieval/model diagnostics and feedback in the admin console.
+7. Initialize the six version-controlled Demo corpus documents in a Session.
+8. Create a manually downloaded encrypted Demo backup when the runtime key is configured; restore only into an isolated target.
 
-This repository includes a Dev Container configuration for an online development environment.
+## Architecture and engineering notes
 
-1. Open the repository on GitHub.
-2. Select **Code → Codespaces → Create codespace on main**.
-3. Wait for the Dev Container to build and install the Python and frontend dependencies.
-4. Open two terminal sessions and start the backend and frontend separately.
+See [System Architecture](docs/ARCHITECTURE.md) for component, ingestion and query-flow diagrams.
 
-Backend terminal:
+Key implementation choices:
+- Parsing/chunk persistence is decoupled from embedding generation. If embeddings are unavailable, parsed content remains usable through Keyword retrieval.
+- Hybrid retrieval combines independent Keyword and Vector rankings using RRF.
+- Provider errors are classified and handled with bounded retries and optional server-side fallback. Streaming fallback is only possible before the first content token.
+- Trace and feedback are part of the application workflow, not just console logs.
+- The admin backup path uses AES-256-GCM encrypted artifacts, one-time download credentials and a local snapshot lock; it is manual, not scheduled disaster recovery.
 
-```bash
-cd backend
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
-Frontend terminal:
-
-```bash
-cd frontend
-npm run dev -- --host 0.0.0.0
-```
-
-Codespaces forwards ports 5173 (frontend) and 8000 (backend). Open the forwarded frontend URL from the **Ports** tab. The Vite development proxy forwards `/api/*` requests to the backend; for example, the health endpoint is available at `/api/health`.
-
-Run backend tests from the repository root:
-
-```bash
-cd backend
-python -m pytest -q
-```
-
-Check the frontend TypeScript build:
-
-```bash
-cd frontend
-npm run build
-```
-
-Model API credentials are optional for starting the services and running unit tests. Add the required variables as Codespaces Secrets or to a local, untracked environment file when you want to test real embedding, reranking or chat requests. Never commit API keys. Uploaded documents and the SQLite database are stored under `backend/data/`, which is excluded from Git.
+See [Security Controls and Failure Modes](docs/SECURITY_AND_FAILURE_MODES.md) for control details and explicit limitations.
 
 ## Run locally
 
-### Backend
+### 1. Backend
+
+Python 3.12 is recommended.
 
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+# macOS / Linux
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+cp .env.example .env
 ```
 
-Copy `.env.example` to `.env` and export the variables in your shell or load them with your preferred environment manager:
+Edit `.env` only if you want to configure provider-backed embeddings, reranking or chat. The variables in `backend/.env.example` are optional provider settings; calls to external providers may incur charges. Never commit real keys.
+
+Start the API from the `backend` directory:
 
 ```bash
-export OPENAI_API_KEY="your-embedding-api-key"
-export OPENAI_BASE_URL="https://dashscope.aliyuncs.com/compatible-mode/v1"
-export EMBEDDING_MODEL="text-embedding-v4"
-export RERANK_API_KEY="your-rerank-api-key"
-export RERANK_BASE_URL="https://api.cohere.com/v2"
-export RERANK_MODEL="rerank-v3.5"
-export LLM_API_KEY="your-chat-api-key"
-export LLM_BASE_URL="https://api.openai.com/v1"
-export LLM_MODEL="gpt-4o-mini"
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-The embedding, reranking and chat services are independently configurable. You may use compatible providers and their corresponding base URLs/models. Without `LLM_API_KEY`, retrieval still works but chat endpoints return a configuration error. Never commit real API keys.
+The free Demo profile uses `APP_ENV=demo`, leaves `DATABASE_URL` unset and uses `STORAGE_BACKEND=local`. These are already represented in `.env.example`. SQLite is selected when `DATABASE_URL` is unset. Do not set PostgreSQL/R2 selectors for this free Demo profile.
 
-### Frontend
+### 2. Frontend
+
+In another terminal:
 
 ```bash
 cd frontend
@@ -103,100 +77,85 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173.
+Open the Vite development URL (normally http://localhost:5173). The Vite development proxy forwards API requests to the local backend.
 
-### Docker Compose
+### 3. Automated checks
 
-From the repository root, export the environment variables you need and run:
+Backend tests:
 
 ```bash
-docker compose up --build
+cd backend
+python -m pytest -q
 ```
 
-## API
+Frontend tests, typecheck and production build:
 
-- `GET /health` — service health\n- `POST /session` — create an anonymous session and receive its token\n- `POST /model/test` — test a visitor-supplied chat model configuration
-- `POST /documents` — upload and parse a document (multipart field: `file`)
-- `POST /documents/reindex` — regenerate embeddings for all documents in the current anonymous session
-- `GET /documents` — list documents and chunk/vector counts
-- `GET /documents/{id}/text` — inspect extracted text
-- `POST /search` — retrieve relevant chunks
-- `POST /chat` — generate an answer with source metadata
-- `POST /chat/stream` — stream source metadata and answer tokens using SSE
-
-Chat request:
-
-```json
-{
-  "query": "员工年假有多少天？",
-  "limit": 5,
-  "rerank": false
-}
+```bash
+cd frontend
+npm test -- --run
+npm run build
 ```
 
-Non-streaming response contains `answer`, `sources` and retrieval metadata. The model is instructed to answer only from retrieved context, say when evidence is insufficient, and cite source IDs such as `[1]`. The UI displays the matching filename and chunk for each source.
+The GitHub Actions workflow also runs database migration/integration checks and the storage cutover drill/report where configured. See [A6a Test Coverage Audit](docs/A6A_TEST_COVERAGE_AUDIT.md) and [A6b Regression Report](docs/A6B_REGRESSION_REPORT.md) for the tested flows and boundaries.
 
-SSE events:
-- `sources`: source list and retrieval metadata, sent before answer tokens
-- `token`: one generated text fragment in `content`
-- `done`: generation completed
-- `error`: generation failed
+## Provider configuration
 
-The frontend consumes the SSE stream using Fetch and a readable stream, so the POST request body and browser streaming are both supported. All document, search, chat and model-test endpoints require the `X-Session-Token` header returned by `POST /session`.
+Provider settings are optional and independently configured in `backend/.env.example`:
 
+| Purpose | Environment variables | Example in repository |
+|---|---|---|
+| Embeddings | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `EMBEDDING_MODEL` | DashScope-compatible endpoint, `text-embedding-v1` |
+| Reranking | `RERANK_API_KEY`, `RERANK_BASE_URL`, `RERANK_MODEL` | Cohere-compatible rerank endpoint |
+| Chat | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | OpenAI-compatible chat endpoint |
 
-## Public demo deployment (Render Free)
+The API key names describe compatibility interfaces; they do not mean a provider is bundled or free. External model/embedding/reranking calls can incur charges. Unit and end-to-end tests use mocks and do not require live provider credentials. Without an available embedding provider, Keyword retrieval remains usable. Chat generation requires a configured chat provider.
 
-The demo can be deployed as two Render services:
+## Free Demo storage and backup
 
-1. Create a **Static Site** from the repository and set its root directory to `frontend`.
-   - Build command: `npm install && npm run build`
-   - Publish directory: `dist`
-   - Set `VITE_API_BASE_URL` to the public HTTPS URL of the backend Web Service, without a trailing slash.
-2. Create a **Web Service** from the repository and set its root directory to `backend`.
-   - Runtime: Docker
-   - Set `CORS_ORIGINS` to the exact public frontend URL.
-   - Set `DATA_DIR` to a writable directory if needed (for example `/tmp/knowledge-data`).
-   - Render supplies `PORT`; the Docker command uses it automatically.
-   - Health check path: `/health`.
+The intended zero-cost Demo profile is:
 
-The free Web Service is suitable only for a trial/demo. It may spin down after inactivity and take time to wake. Its local filesystem is ephemeral: SQLite data and uploaded files can disappear after restart, redeploy or instance replacement. Free instances do not support Persistent Disks. Do not upload confidential or irreplaceable documents, and do not promise visitors persistent storage.
+- `APP_ENV=demo`
+- `DATABASE_URL` unset → SQLite
+- `STORAGE_BACKEND=local` → LocalObjectStorage
 
-### Anonymous sessions and model credentials
+The repository retains optional PostgreSQL/R2 adapters and production setup/migration documentation as future extension paths. They are **not** required by the free Demo profile.
 
-- A browser receives a random anonymous session token. The server stores only its SHA-256 hash; the browser stores the token in `sessionStorage`.
-- Each session's uploaded documents, extracted text, chunks, retrieval results and citations are isolated. Sessions expire after 24 hours of inactivity; expired records and uploaded files are cleaned in batches during startup and API requests.
-- Visitors configure the chat model in **模型设置**. The API key is held in page memory and sent only with the model test/chat request. It is not stored in SQLite, browser persistent storage or frontend build output. Refreshing the page clears the key.
-- Custom model Base URLs must use HTTPS on port 443 and resolve to public IP addresses. Redirects are disabled. This is a demo-level SSRF guard, not a substitute for a production egress allowlist or network firewall.
-- Embedding and reranking credentials remain server-side environment variables (`OPENAI_API_KEY`, `RERANK_API_KEY`); visitors cannot change them.
-- The in-memory rate limiter resets on process restart and is not production-grade abuse protection.
+**Render Free uses ephemeral local storage.** A restart, redeploy or instance replacement may remove the SQLite database, uploaded files, Sessions, conversations and Trace records. The six version-controlled sample documents can be reinitialized, but prior user uploads and conversation history cannot be reconstructed from those fixtures.
 
-Never expose a backend provider key in frontend environment variables or commit real credentials.
-\n## Retrieval experiment and evaluation
+The encrypted backup feature is manual. It requires a separately configured Base64 key containing exactly 32 random bytes. Keep the key separately from the downloaded archive. Download the archive off the service and store it on another device/location. There is no scheduled backup, cloud backup or online overwrite restore.
 
-- Sample document: `samples/employee-handbook.md`
-- Comparison guide: `docs/retrieval-experiment.md`
-- Evaluation dataset: `backend/evaluation/retrieval_dataset.json`
-- Evaluation script: `backend/scripts/evaluate_retrieval.py`
-- Metrics: single-gold-passage Recall@K and MRR
+Detailed guides:
+- [Demo runtime profile](docs/DEMO_RUNTIME_A2.md)
+- [Demo corpus initialization](docs/DEMO_CORPUS_A3.md)
+- [A5a encrypted backup CLI and isolated restore](docs/DEMO_BACKUP_A5A.md)
+- [A5b administrator backup download](docs/DEMO_BACKUP_A5B.md)
 
-Run the API and upload the sample handbook. **Compatibility note:** the legacy `scripts/evaluate_retrieval.py` utility currently does not create or send an anonymous session token, so it cannot call the authenticated `/search` endpoint until that script is updated. It is intentionally not changed in this P6 scope.
+## Retrieval evaluation
 
-## Current limitations
+The repository contains a versioned B2 retrieval evaluation dataset and recorded Keyword/Vector/Hybrid results in [Project Roadmap](docs/PROJECT_ROADMAP.md). These are controlled offline retrieval experiments over a small sample corpus, not a production benchmark and not an evaluation of live answer faithfulness.
 
-- This is a local-development demo. Do not upload confidential company documents.
-- SQLite and local disk are used for simplicity; PostgreSQL/pgvector and object storage are future improvements.
-- Existing chunks must be re-embedded through `POST /documents/reindex` after configuring or changing the embedding model. The endpoint processes documents in the current anonymous session only; keep the same browser session while reindexing.
-- Keyword matching is a lightweight token-presence baseline, not BM25 or production-grade Chinese full-text search.
-- RRF cannot compensate for missing retrieval candidates; the evaluation dataset is small and not a production benchmark.
-- The RAG prompt asks the model to cite retrieved source IDs, but LLM output is not yet independently verified against each claim. Treat citations as model-generated references, not a formal guarantee.
-- This demo uses anonymous session isolation, not verified user authentication or enterprise authorization.\n- The free Render filesystem is ephemeral; durable storage, distributed rate limiting, stronger outbound network controls, OCR, background jobs and production observability are not implemented.
+Real answer-quality evaluation item **2.2.5** remains open until real application Trace records are collected and scored by a human reviewer. Mocked model output must not be presented as real answer-quality evidence.
 
-## Roadmap
+## Portfolio walkthrough
 
-1. ~~Document ingestion and parsing~~
-2. ~~Chunking, embeddings and retrieval~~
-3. ~~Hybrid RRF and optional reranking~~
-4. ~~RAG answer generation, source metadata and SSE streaming~~
-5. Retrieval quality improvements, citation validation and evaluation of answer faithfulness
-6. Authentication, tenant isolation, observability and deployment
+- [5–8 minute Demo Script](docs/DEMO_SCRIPT.md)
+- [Portfolio Acceptance Checklist](docs/PORTFOLIO_ACCEPTANCE_CHECKLIST.md)
+- [System Architecture](docs/ARCHITECTURE.md)
+- [Security Controls and Failure Modes](docs/SECURITY_AND_FAILURE_MODES.md)
+
+## Known limitations and honest boundaries
+
+- Keyword retrieval is a lightweight token/keyword baseline, not BM25 or production-grade Chinese full-text search.
+- Vector/Hybrid quality depends on compatible embeddings and indexed vectors.
+- RRF cannot recover evidence that was never retrieved.
+- Model-generated citations are source references, not independent verification that every claim is supported.
+- Anonymous Session isolation is not enterprise identity, role-based access control or tenant authorization.
+- Frontend automated tests use Vitest/Testing Library and jsdom; they are not full real-browser Playwright tests.
+- Backend end-to-end tests use temporary local data and mocked model streams; they do not validate live provider quality or uptime.
+- SSE disconnect/proxy timeout/browser cancellation behavior is not comprehensively covered.
+- Render Free storage is ephemeral; the manual backup is not automatic disaster recovery.
+- A merge or green CI run does not prove that a particular commit has been deployed to Render. Verify the deployed SHA and runtime configuration before claiming a live feature is available.
+
+## Project progress
+
+The authoritative backlog/status is [Project Roadmap](docs/PROJECT_ROADMAP.md), and the chronological record is [Project Log](docs/PROJECT_LOG.md). The A6b automated regression phase is complete. A6c packages the architecture, security and portfolio walkthrough documentation. Real Trace answer-quality evaluation 2.2.5 remains a separate follow-up.
