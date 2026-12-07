@@ -1075,3 +1075,31 @@
 - 未创建付费资源、未调用真实模型 API、未修改 Render 配置、未部署、未迁移生产数据。
 - A6b-2 已完成并合并。下一步 A6b-3：完整流程回归与测试报告；之后 A6c：README、架构/数据流/安全说明、演示脚本和最终验收清单。
 - 答案质量评估 2.2.5 仍需真实 Trace 与人工评分，不以模拟数据替代。
+
+
+## 2026-12-07 — A6b-3 完整流程回归报告合并完成（PR #58）
+
+### 交付内容
+- PR #58：[test: document A6b end-to-end regression coverage](https://github.com/dannisikong/enterprise-knowledge-agent/pull/58)，已于 2026-12-07 合并至 `main`。
+- 分支：`test/a6b3-regression-report`；Head SHA：`53c939faf5f4b430ae39b3f76d8842ab125844ae`。
+- Merge commit：`27c4d6822fd5072ae6bb6a21eab63d2c7941e6d9`。
+- 新增 `docs/A6B_REGRESSION_REPORT.md`，汇总 A6b-1 后端 API 流程、A6b-2 前端上传/聊天交互，以及 A6a 管理员备份失败处理测试。
+- 报告覆盖 TXT 上传、ZIP 批量导入、文档检索、流式问答、消息/引用持久化、Trace/反馈、Session 隔离、前端上传成功/失败、SSE 引用证据展开及备份失败路径。
+- 由于现有 A6a/A6b 测试已覆盖本阶段约定的高价值链路，没有为增加测试数量而重复添加用例；本 PR 为测试覆盖盘点和边界说明文档。
+
+### CI 验证
+- GitHub Actions Run #47805249403：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47805249403，最终 `completed / success`。
+- Backend tests：success。
+- Frontend typecheck and build（含前端测试）：success。
+- Storage cutover drill report：success。
+
+### 覆盖边界与操作约束
+- 前端自动化测试运行于 Vitest/jsdom + Testing Library，不等同于真实浏览器 E2E。
+- 后端模型流使用 Mock；不代表真实 LLM/Embedding Provider 的可用性或答案质量。真实 Trace 答案质量评估 2.2.5 仍待真实 Trace 和人工评分。
+- 未覆盖所有 SSE 网络中断/代理超时/浏览器取消场景；Render Free 临时文件系统仍不提供持久化保证。
+- 本 PR 仅新增文档，没有修改运行时业务逻辑；未调用真实模型 API、未创建付费资源、未修改 Render 环境变量/线上配置、未部署、未迁移生产数据。
+
+### 阶段结论与下一步
+- A6b-1、A6b-2、A6b-3 均已合并，A6b 自动化回归阶段完成。
+- 下一步 A6c：README 与架构文档清理、系统数据流/安全/容错说明、5–8 分钟演示脚本及最终验收清单。
+- A6c 仍按独立分支/PR 推进，CI 通过后由用户确认合并；不部署、不创建付费资源、不调用真实模型 API。
