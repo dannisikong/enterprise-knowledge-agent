@@ -133,7 +133,8 @@ describe("A6b frontend user flows", () => {
 
     const citation = await screen.findByRole("link", { name: "[1]" });
     expect(screen.getByText(/试用期为三个月/)).toBeTruthy();
-    fireEvent.click(citation);
+    expect(screen.queryByText("试用期为三个月。")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /employee-guide.txt/ }));
     expect(await screen.findByText("试用期为三个月。")).toBeTruthy();
     expect(mocks.apiFetch).toHaveBeenCalledWith(
       "/conversations/conversation-1/messages/stream",
