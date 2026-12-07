@@ -998,3 +998,29 @@
 ### 阶段结论与下一步
 - A5a（本地加密备份/隔离恢复 CLI）和 A5b（管理员安全下载）均已合并，A1–A5 代码阶段完成；均未部署或进行线上验收。
 - 下一阶段 A6：规划全量自动化测试复核、文档清理和求职 Demo 验收。开始前仍需先给出范围/计划并取得用户确认。
+
+
+## 2026-12-07 — A6a 自动化测试审计与覆盖缺口补齐合并完成（PR #55）
+
+### 交付内容
+- PR #55：[A6a: audit and strengthen automated test coverage](https://github.com/dannisikong/enterprise-knowledge-agent/pull/55)，已于 2026-12-07 合并至 `main`。
+- 分支：`test/a6a-coverage-audit`；最终提交：`362f0f3ce2c9aa508baed595377526e6bc80bff6`。
+- 新增 `backend/tests/test_admin_backup_failures.py`，覆盖备份快照生成失败后的临时目录清理、ZIP 打包失败后的临时目录清理，以及过期下载凭证拒绝和目录清理。
+- 新增 `frontend/src/admin/BackupPanel.test.tsx`，覆盖备份 API 失败提示、不错误触发下载、生成期间防重复提交，以及成功后启动一次下载。
+- 新增 `docs/A6A_TEST_COVERAGE_AUDIT.md`，梳理 Session 生命周期/隔离、上传解析、检索、Demo 运行时、加密备份和管理员备份 UI 的既有测试覆盖及已知限制。
+
+### CI 验证
+- PR 初始提交 Run #47785689223：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47785689223，全部 Job success。
+- 审计文档更新后的最终提交 Run #47786012533：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47786012533，Backend tests、PostgreSQL Alembic migration、PostgreSQL 16 integration、Frontend Vitest/typecheck/build、Storage cutover drill report 全部 success。
+- CI 通过不代表真实浏览器 E2E 或线上运行验收；前端本阶段仍使用 Vitest/Testing Library 组件测试。
+
+### 操作边界与阶段结论
+- 本 PR 未改运行时业务逻辑；测试使用临时本地数据与 mock，不调用真实 LLM、Embedding、Reranker 或付费 Provider。
+- 未创建云资源、未读取/迁移生产数据、未修改 Render 环境变量/线上配置、未部署。
+- A6a 测试审计与针对 A5b 备份失败路径的补测已完成并合并；未声称行覆盖率达到特定比例，也未声称穷尽所有 API/异常分支。
+- 答案质量评估 2.2.5 仍需真实 Trace 和人工评分，不以合成数据代替。
+
+### 下一步
+- A6b：验证关键端到端业务流程（Session、文档上传/解析/分块/索引、检索、多轮问答、流式引用、Trace/反馈、Demo 状态、管理员备份下载）。优先复用现有 pytest/Vitest；只有确有必要时才引入免费浏览器测试方案。
+- A6c：清理 README/架构说明，补齐系统数据流与安全/容错说明、5–8 分钟演示脚本和最终验收清单。
+- A6b/A6c 均需分别创建分支与 PR，CI 通过后等待用户确认合并；不部署、不创建付费资源、不调用真实模型 API。
