@@ -302,4 +302,15 @@ D8b-1（PR #44）已将当前求职 Demo 的目标调整为 Neon Free + Cloudfla
 
 ### A3 后续
 - A3 已完成代码合并与 CI 验证，未部署。
-- A4：检测 SQLite/本地源文件缺失并展示明确的状态/恢复提示；开始前先给出方案和 PR 计划，等待用户确认。
+- A4 后端（PR #51）已合并并通过 CI；前端状态展示（PR #52）仍待完成。A4整体完成前不标记完成。
+- A5：本地手动备份与恢复方案；A6：求职 Demo 端到端验收、演示流程和文档整理。
+
+
+### A4 后端状态检测（PR #51）
+- PR #51 已合并至 main，merge commit：`e5ff6837c1019c2728a2ab8e38aae88809e8eb81`。
+- 新增只读、Session 级 `GET /demo/status`，检查 SQLite 可用性、本地对象存储可用性、六份样例初始化/源对象缺失状态及文档 Embedding 状态。
+- 缺失样例源对象只报告 `needs_recovery`，不自动修复；检查不创建目录、不初始化数据库、不扫描整个文件树、不调用 Embedding/LLM 或其他外部 Provider。
+- 返回 Render Free 临时存储警告，以及样例、用户上传文件、Session/聊天记录和 Embedding 的恢复边界说明。
+- 新增 `backend/tests/test_demo_storage_health.py`，覆盖未初始化/已初始化样例、pending Embedding、样例源对象缺失、SQLite 缺失且不自动创建等场景。
+- GitHub Actions Run #47752909699：Backend tests、Frontend typecheck and build、Storage cutover drill report 全部 `success`。
+- PR #51 只完成后端状态检测；前端状态展示仍由 PR #52 完成。未部署、未修改 Render 配置。
