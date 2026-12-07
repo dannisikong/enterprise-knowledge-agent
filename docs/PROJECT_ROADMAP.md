@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A5 已合并；A6 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
-| P0 | E：PR #15–#54 线上部署与验收 | 待验收 | PR #15–#52 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A5、A6a 已合并；A6b/A6c 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
+| P0 | E：PR #15–#55 线上部署与验收 | 待验收 | PR #15–#55 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 检索评估 | 已完成（离线基准结果已归档） | Keyword、Vector、Hybrid 三种模式的 Recall、Evidence Recall、Evidence Complete 和 MRR 已完成对比 |
 | P1 | 答案质量评估 | 进行中（2.2.1–2.2.4 已完成；2.2.5 待真实 Trace） | 标注集、评分规范、离线评估器和自动化验证已合并；尚无真实回答可供人工评分 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -353,3 +353,15 @@ D8b-1（PR #44）已将当前求职 Demo 的目标调整为 Neon Free + Cloudfla
 - 该锁仅协调共享同一台机器/数据卷的进程，不是跨主机分布式锁；备份临时包位于本地临时文件系统，Render Free 重启/实例替换可能导致文件丢失，下载后必须另存到独立设备/介质。
 - 不包含自动定时备份、云备份、在线覆盖恢复；不会调用 LLM/Embedding Provider。未创建云资源、未迁移生产数据、未修改 Render 环境变量或部署。
 - A5b 已完成代码合并与 CI 验证，尚未部署/线上验收。A6（全量自动化测试、文档清理与求职 Demo 验收）仍待规划。
+
+
+### A6a 自动化测试审计与覆盖缺口补齐（PR #55）
+- PR #55：[A6a: audit and strengthen automated test coverage](https://github.com/dannisikong/enterprise-knowledge-agent/pull/55)，已于 2026-12-07 合并至 `main`。
+- 分支：`test/a6a-coverage-audit`；PR 最终提交：`362f0f3ce2c9aa508baed595377526e6bc80bff6`；合并状态由 GitHub PR 记录确认（merged_at：2026-12-07 09:27:34 UTC）。
+- 新增 `backend/tests/test_admin_backup_failures.py`：覆盖加密快照生成失败时临时目录清理、ZIP 打包失败时临时目录清理、过期一次性下载凭证拒绝及目录清理。
+- 新增 `frontend/src/admin/BackupPanel.test.tsx`：覆盖备份 API 失败提示且不触发下载、生成期间禁用按钮并阻止重复请求、成功后仅触发一次下载。
+- 新增 `docs/A6A_TEST_COVERAGE_AUDIT.md`：整理 Session 生命周期与隔离、上传解析、检索、Demo 运行时、加密备份、管理员备份 UI 的既有测试覆盖及剩余限制；明确未测量行覆盖率，不宣称穷尽所有 API/异常分支。
+- CI Run #47785689223（PR 初始提交）和 Run #47786012533（审计文档更新后的最终提交）均完成成功；Backend tests、PostgreSQL migration/integration、Frontend Vitest/typecheck/build、Storage cutover drill report 均 success。最终 Run：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47786012533。
+- 无运行时业务逻辑改动；测试使用临时本地数据和 mock，不调用真实 LLM/Embedding/Reranker，不创建付费资源，不修改 Render 配置，不部署。
+- A6a 仅为测试审计与有证据的备份失败路径补测；前端仍是 Vitest/Testing Library 组件测试，不等同于真实浏览器 E2E。真实 Trace 答案质量评估 2.2.5 仍待真实数据与人工评分。
+- 下一步：A6b 端到端关键流程验证；之后 A6c 文档与求职作品集收尾。仍按独立分支/PR、CI 通过后等待用户明确确认合并，不部署。
