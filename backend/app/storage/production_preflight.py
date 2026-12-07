@@ -11,19 +11,43 @@ from app.storage.object_storage import LocalObjectStorage, ObjectStorage, R2Obje
 
 
 PRODUCTION_ENVIRONMENTS = {"production", "prod"}
+DEMO_ENVIRONMENT = "demo"
+
+
+def _app_environment() -> str:
+    return os.getenv("APP_ENV", "development").strip().lower()
 
 
 def is_production_environment() -> bool:
-    return os.getenv("APP_ENV", "development").strip().lower() in PRODUCTION_ENVIRONMENTS
+    return _app_environment() in PRODUCTION_ENVIRONMENTS
+
+
+def is_demo_environment() -> bool:
+    return _app_environment() == DEMO_ENVIRONMENT
+
+
+def validate_demo_configuration() -> None:
+    """Keep the free demo on SQLite and local files, even if cloud env vars linger."""
+    errors: list[str] = []
+    if os.getenv("DATABASE_URL", "").strip():
+        errors.append("DATABASE_URL must be unset in demo; the demo uses SQLite.")
+    storage_backend = os.getenv("STORAGE_BACKEND", "local").strip().lower()
+    if storage_backend != "local":
+        errors.append("STORAGE_BACKEND must be local in demo; the demo uses local filesystem storage.")
+    if errors:
+        raise RuntimeError("Demo configuration is invalid: " + " ".join(errors))
 
 
 def validate_production_configuration() -> None:
-    """Fail closed on incomplete production storage configuration.
+    """Validate the selected runtime profile without provisioning or mutating resources.
 
-    Development and test environments retain the existing SQLite/local defaults.
-    This function validates configuration only; it does not provision resources
-    or perform database/object-storage writes.
+    Demo mode is explicitly pinned to SQLite/local storage. Production continues
+    to fail closed unless PostgreSQL with TLS and R2 are fully configured.
+    Development and test environments retain their existing defaults.
     """
+    if is_demo_environment():
+        validate_demo_configuration()
+        return
     if not is_production_environment():
         return
 
