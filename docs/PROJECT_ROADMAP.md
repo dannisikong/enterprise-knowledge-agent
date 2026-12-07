@@ -103,8 +103,9 @@
 
 **备份与恢复目标（免费 Demo 配置）**：
 - 不承诺生产级 RPO/RTO；此前 RPO 24 小时、RTO 4 小时仅为生产级设计目标，未在真实服务上验证，不适用于当前免费 Demo 方案。
-- 使用现有加密备份工具生成本地备份文件，由用户手动保存到个人设备/离线介质；备份密钥独立保管。
-- 不配置付费独立云备份目标，不承诺自动异地备份；定期进行隔离恢复演练。
+- A5a 已提供 SQLite + LocalObjectStorage 的本地手动加密备份/隔离恢复 CLI；A5b 计划另行提供管理员认证保护的备份下载。
+- 备份密钥由用户独立保管；不要与备份文件放在同一位置。丢失密钥将无法恢复。
+- 不配置付费独立云备份目标，不承诺自动异地备份；恢复只能先到全新隔离目录，在线覆盖恢复不在当前范围。
 
 **当前 D1–D7d 边界**：
 - 已有统一 SQLite 连接工厂，现有 sqlite3 行为保持兼容。
@@ -171,7 +172,8 @@
 | A2 | `feat/demo-runtime-safeguards-a2` | 增加 Demo 模式运行时保护，拒绝云端 DATABASE_URL / R2 选择器；保留 production fail-closed 预检 | 已合并（PR #49；CI 全部成功，GitHub Actions run #47645365491；未部署） |
 | A3 | `feat/demo-corpus-seed-a3` | 六份受版本控制的演示样例文档按 Session 幂等初始化/恢复，不覆盖用户数据 | 已完成（PR #50 已合并；CI 全部成功；尚未部署） |
 | A4 | `feat/demo-storage-health-a4` + `feat/demo-storage-health-ui-a4` | 后端只读状态检测、前端状态面板、恢复边界提示与 H5 适配 | 已完成（PR #51、#52 已合并；CI 全部成功；尚未部署） |
-| A5 | 待规划 | 验证本地加密备份/恢复在免费 Demo 模式下的可操作路径，明确非自动备份边界 | 待开始 |
+| A5a | `feat/demo-backup-core-a5a` | SQLite 一致性快照、本地对象全量备份、AES-256-GCM 加密、Manifest/SHA-256 校验及隔离恢复 CLI | 已完成（PR #53 已合并；CI 全部成功；未部署） |
+| A5b | `feat/demo-backup-download-a5b` | 管理员认证保护的手动备份下载入口与后台状态展示 | 待开始 |
 | A6 | 待规划 | 全量自动化测试、文档清理与求职 Demo 验收 | 待开始 |
 
 A1 交付边界：
@@ -198,6 +200,20 @@ A4 交付边界（PR #51、#52）：
 - PR #51 merge commit：`e5ff6837c1019c2728a2ab8e38aae88809e8eb81`；PR #52 merge commit：`bf1cdf9af567f13639e1e1ea5d83adcf39e91014`。
 - PR #52 GitHub Actions run #47758003667：Backend tests、Frontend typecheck/build、Storage cutover drill report 三个 Job 全部 success。
 - A4 仅完成代码与 CI 验证；没有部署、修改 Render 环境变量、创建云资源或迁移生产数据。Render Free 本地存储仍为临时存储。
+
+
+
+### A5a 交付边界（PR #53）
+- PR #53：[A5a: add encrypted local Demo backup and isolated restore](https://github.com/dannisikong/enterprise-knowledge-agent/pull/53)，用户已确认合并至 `main`。
+- 分支：`feat/demo-backup-core-a5a`；最终 Head SHA：`b3b06e167aec52df94d8fcb4e2a6f535671d6a07`；Squash merge commit：`6bcd2e764254427cbcc684c9fa6db2dec41054d8`。
+- 新增 `backend/app/storage/demo_backup.py`：通过 SQLite Backup API 生成一致性数据库快照；归档 LocalObjectStorage 全部对象；数据库与对象归档分别使用现有 AES-256-GCM 流式加密能力。
+- 使用版本化 Backup Manifest 记录数据库/对象组件状态、密文大小、SHA-256、加密算法和非秘密 Key Reference；恢复时验证 Manifest、密文摘要、AES-GCM 认证、SQLite `PRAGMA quick_check` 及每个对象的大小与 SHA-256。
+- 恢复仅允许写入全新隔离目录，不覆盖已有目录或线上数据；对象归档恢复逐项校验路径和成员，不调用 `tar.extractall`。CLI 拒绝非 Demo 配置、非本地对象存储或已设置的 `DATABASE_URL`。
+- CLI 提供 keygen、backup、restore。备份必须在应用和其他写入进程停止时执行，保证 SQLite 与对象文件快照处于同一维护窗口；恢复结果只用于隔离验证，不会自动切换运行中的应用。
+- 新增 `backend/tests/test_demo_backup.py` 与 `docs/DEMO_BACKUP_A5A.md`。测试覆盖往返恢复、空对象目录、禁止覆盖、错误密钥、密文篡改、损坏 Manifest、路径穿越和失败清理。
+- GitHub Actions Run #47768021211：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47768021211，最终 `completed / success`：Backend tests 270 passed / 6 skipped；PostgreSQL migration/integration、Frontend typecheck/build、Storage cutover drill report 全部成功。
+- 未创建 Neon/R2 或其他云资源，未调用 LLM/Embedding Provider，未读取/迁移生产数据，未修改 Render 环境变量或线上配置，未部署。
+- A5a 是本地 CLI，不提供线上备份下载入口；A5b 仍待单独授权开发。备份包含完整数据库和用户上传文件，属于敏感数据；加密密钥必须单独保管，Render Free 本地磁盘不能作为唯一备份副本。
 
 ## 阶段 E：部署与线上验收
 
