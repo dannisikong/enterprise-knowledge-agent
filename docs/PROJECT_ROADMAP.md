@@ -173,7 +173,7 @@
 | A3 | `feat/demo-corpus-seed-a3` | 六份受版本控制的演示样例文档按 Session 幂等初始化/恢复，不覆盖用户数据 | 已完成（PR #50 已合并；CI 全部成功；尚未部署） |
 | A4 | `feat/demo-storage-health-a4` + `feat/demo-storage-health-ui-a4` | 后端只读状态检测、前端状态面板、恢复边界提示与 H5 适配 | 已完成（PR #51、#52 已合并；CI 全部成功；尚未部署） |
 | A5a | `feat/demo-backup-core-a5a` | SQLite 一致性快照、本地对象全量备份、AES-256-GCM 加密、Manifest/SHA-256 校验及隔离恢复 CLI | 已完成（PR #53 已合并；CI 全部成功；未部署） |
-| A5b | `feat/demo-backup-download-a5b` | 管理员认证保护的手动备份下载入口与后台状态展示 | 待开始 |
+| A5b | `feat/demo-backup-download-a5b` | 管理员认证保护的手动备份下载、跨进程写入屏障、一次性下载凭证与后台操作界面 | 待用户审核（PR #54；CI Run #47773784627 全部成功；未合并） |
 | A6 | 待规划 | 全量自动化测试、文档清理与求职 Demo 验收 | 待开始 |
 
 A1 交付边界：

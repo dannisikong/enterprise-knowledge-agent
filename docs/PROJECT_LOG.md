@@ -966,3 +966,21 @@
 
 ### 下一步
 - A5a 已完成并合并。下一步为 A5b：管理员认证保护的手动备份下载接口及后台状态展示。需先提交实施方案/PR 计划并取得用户确认；不得自动开始。
+
+
+## 2026-12-07 — A5b 管理员安全备份下载开发中
+
+### 开发范围
+- 用户已确认按 A5b 方案开始开发；独立分支：`feat/demo-backup-download-a5b`（从当时 `main` HEAD `c600b1b2fc27c2ebb726e08b0a46f6dcdb65946d` 创建）。
+- 目标是在管理员后台提供手动生成和下载 A5a AES-256-GCM 加密备份的能力；不增加自动备份、云存储或在线恢复。
+- 已新增 POSIX `flock` 请求屏障：普通 HTTP 请求持共享锁直至 ASGI 响应结束；备份请求创建维护标记、获取独占锁、等待在途请求结束后再创建 SQLite 与 LocalObjectStorage 快照。备份期间普通请求快速返回 HTTP 503；等待超过 30 秒则拒绝备份。
+- 已新增管理员备份服务：复用 A5a 备份执行器，生成 ZIP 下载包；短时一次性随机下载凭证、10 分钟有效期、流式下载和响应结束清理临时文件。
+- 已新增管理员备份 API、前端“加密备份”页面和 `docs/DEMO_BACKUP_A5B.md`。
+- 已新增后端备份服务、下载令牌、管理员权限、写入屏障和并发行为测试；PR #54 已创建（https://github.com/dannisikong/enterprise-knowledge-agent/pull/54）。CI Run #47773784627 已完成并全部成功：Backend 277 passed / 6 skipped；PostgreSQL migration 成功、PostgreSQL 16 integration 17 passed；Frontend 5 tests passed、typecheck/build 成功；Storage cutover drill report passed。PR 尚未合并。
+
+### 安全与运行边界
+- 在线备份只允许 `APP_ENV=demo`、SQLite、LocalObjectStorage 和有效的 Base64 32-byte `BACKUP_ENCRYPTION_KEY`；不设置/修改线上密钥。
+- 备份期间普通 HTTP 请求（读请求也包括在内）会短暂收到 503，以保证快照一致性。
+- `flock` 仅协调共享同一台机器本地数据卷的进程；不能当作跨主机分布式锁。若未来改为多实例或独立文件系统，必须先替换协调方案。
+- 不可读维护标记或仍存活的标记 PID 会 fail-closed，不自动绕过。所有未来后台写任务也必须加入同一屏障。
+- 未修改 Render 环境变量、未创建云资源、未访问或迁移生产数据、未部署；代码合并和线上启用仍需后续分别确认。

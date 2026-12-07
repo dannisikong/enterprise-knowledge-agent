@@ -108,6 +108,41 @@ def rotate_admin_csrf_token(token: str | None) -> str | None:
     return csrf
 
 
+def validate_admin_cookie_session(token: str | None) -> bool:
+    """Validate an admin cookie for a safe, read-only download navigation."""
+    if not token or len(token) > 256:
+        return False
+    initialize_admin_auth()
+    now = _now().isoformat()
+    with _connect() as connection:
+        row = connection.execute(
+            "SELECT expires_at FROM admin_sessions WHERE token_hash = ?",
+            (_hash(token),),
+        ).fetchone()
+    return row is not None and row["expires_at"] > now
+
+
+def validate_admin_session_readonly(token: str | None, csrf_token: str | None = None) -> bool:
+    """Validate credentials without schema initialization or any database writes."""
+    if not token or len(token) > 256 or not csrf_token:
+        return False
+    path = _db_path()
+    if not path.is_file():
+        return False
+    try:
+        now = _now().isoformat()
+        with _connect() as connection:
+            row = connection.execute(
+                "SELECT csrf_hash, expires_at FROM admin_sessions WHERE token_hash = ?",
+                (_hash(token),),
+            ).fetchone()
+    except sqlite3.Error:
+        return False
+    if row is None or row["expires_at"] <= now:
+        return False
+    return secrets.compare_digest(row["csrf_hash"], _hash(csrf_token))
+
+
 def validate_admin_session(token: str | None, csrf_token: str | None = None) -> bool:
     if not token or len(token) > 256:
         return False

@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from app.schemas.model_config import ModelConfig, ModelTestResponse
 from app.admin_routes import router as admin_router
 from app.storage.object_storage import ObjectStorageError
+from app.storage.demo_backup_gate import DemoBackupGate
 from app.storage.production_preflight import runtime_readiness, validate_production_configuration
 
 from app.services.demo_corpus_service import initialize_demo_corpus
@@ -73,6 +74,8 @@ app = FastAPI(
     description="API for document ingestion, retrieval and grounded knowledge answers.",
     lifespan=lifespan,
 )
+# Runtime-selected Demo middleware coordinates every worker sharing the local data volume.
+app.add_middleware(DemoBackupGate)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if origin.strip()],

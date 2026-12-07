@@ -213,3 +213,34 @@ export async function getAdminTrace(traceId: string): Promise<AdminTraceDetail> 
   if (!response.ok) throw new Error("Trace 诊断详情加载失败，请稍后重试。");
   return response.json() as Promise<AdminTraceDetail>;
 }
+
+
+export interface AdminBackupResult {
+  status: "ready";
+  backup_id: string;
+  expires_in_seconds: number;
+  archive_size: number;
+  database_size: number;
+  objects_count: number;
+  objects_size: number;
+}
+
+export async function createAdminBackup(): Promise<AdminBackupResult> {
+  if (!csrfToken) throw new Error("管理员会话已失效，请重新登录。");
+  const response = await request("/admin/backups", {
+    method: "POST",
+    headers: { "X-Admin-CSRF": csrfToken },
+  });
+  if (response.status === 401) {
+    csrfToken = null;
+    throw new Error("管理员会话已过期，请重新登录。");
+  }
+  const payload = await response.json().catch(() => ({})) as { detail?: string } & Partial<AdminBackupResult>;
+  if (!response.ok) throw new Error(payload.detail || "备份生成失败，请稍后重试。");
+  if (!payload.backup_id) throw new Error("备份响应不完整，请重新生成。");
+  return payload as AdminBackupResult;
+}
+
+export function downloadAdminBackup(): void {
+  window.location.assign(apiUrl("/admin/backups/download"));
+}
