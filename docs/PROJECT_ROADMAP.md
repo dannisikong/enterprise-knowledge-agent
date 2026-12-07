@@ -16,7 +16,7 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A5、A6a、A6b-1、A6b-2 已合并；A6b-3/A6c 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
+| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A5、A6a、A6b-1–A6b-3 已合并；A6c 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
 | P0 | E：PR #15–#55 线上部署与验收 | 待验收 | PR #15–#55 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 检索评估 | 已完成（离线基准结果已归档） | Keyword、Vector、Hybrid 三种模式的 Recall、Evidence Recall、Evidence Complete 和 MRR 已完成对比 |
 | P1 | 答案质量评估 | 进行中（2.2.1–2.2.4 已完成；2.2.5 待真实 Trace） | 标注集、评分规范、离线评估器和自动化验证已合并；尚无真实回答可供人工评分 |
@@ -404,3 +404,14 @@ D8b-1（PR #44）已将当前求职 Demo 的目标调整为 Neon Free + Cloudfla
 - PR 初始测试曾发现引用展开断言不符合现有 UI 交互；已调整为通过来源文档控件展开证据，并在最终提交 CI 中通过。
 - 仅新增前端测试，没有修改运行时业务逻辑；未创建资源、未修改 Render 配置、未部署、未迁移生产数据。
 - A6b-2 已完成并合并；下一步 A6b-3 完整流程回归与测试报告，随后 A6c 文档和求职作品集收尾。答案质量评估 2.2.5 仍需真实 Trace 和人工评分。
+
+
+### A6b-3 完整流程回归与测试报告（PR #58）
+- PR #58：[test: document A6b end-to-end regression coverage](https://github.com/dannisikong/enterprise-knowledge-agent/pull/58)，已于 2026-12-07 合并至 `main`。
+- 分支：`test/a6b3-regression-report`；Head SHA：`53c939faf5f4b430ae39b3f76d8842ab125844ae`；Merge commit：`27c4d6822fd5072ae6bb6a21eab63d2c7941e6d9`。
+- 新增 `docs/A6B_REGRESSION_REPORT.md`，汇总 PR #56 后端 API 级端到端流程、PR #57 前端上传/聊天交互，以及 A6a 管理员备份失败路径测试。
+- 报告记录 TXT/ZIP 导入、检索、流式问答、消息与引用、Trace/反馈、Session 隔离、前端上传成功/失败、SSE 引用展开和备份失败处理的测试覆盖层级。
+- 明确边界：前端测试为 Vitest/jsdom，不是真实浏览器 E2E；模型调用为 Mock，不代表真实 LLM/Embedding 效果；Render Free 临时文件系统不提供持久化保证；SSE 网络中断韧性和真实 Trace 答案质量评估仍未验证。
+- GitHub Actions Run #47805249403：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47805249403，最终 `completed / success`；Backend tests、Frontend typecheck and build、Storage cutover drill report 三个 Job 全部 success。
+- 本 PR 仅新增回归报告文档，没有新增重复测试或修改运行时逻辑；未调用真实模型 API、未创建付费资源、未修改 Render 配置、未部署、未迁移生产数据。
+- A6b-3 已完成并合并。下一步 A6c：README/架构文档清理、系统数据流与安全/容错说明、5–8 分钟演示脚本和最终验收清单。答案质量评估 2.2.5 仍需真实 Trace 与人工评分。
