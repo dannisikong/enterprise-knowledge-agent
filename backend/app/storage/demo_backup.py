@@ -35,7 +35,8 @@ _DATABASE_ARTIFACT = "database/knowledge.db.enc"
 _OBJECTS_ARTIFACT = "objects/objects.tar.enc"
 _OBJECT_INDEX = "manifest.json"
 _MAX_OBJECTS = 10_000
-_MAX_OBJECT_BYTES = 2 * 1024 * 1024 * 1024
+_MAX_OBJECT_BYTES = 512 * 1024 * 1024
+_MAX_SINGLE_OBJECT_BYTES = 10 * 1024 * 1024
 _CHUNK_SIZE = 1024 * 1024
 
 
@@ -116,6 +117,8 @@ def _create_objects_archive(objects_directory: Path, archive_path: Path) -> dict
         for key in keys:
             safe_key = _validate_object_key(key)
             content = storage.get(safe_key)
+            if len(content) > _MAX_SINGLE_OBJECT_BYTES:
+                raise DemoBackupError("A local object exceeds the 10 MiB Demo backup file limit.")
             total_size += len(content)
             if total_size > _MAX_OBJECT_BYTES:
                 raise DemoBackupError("Local object storage exceeds the Demo backup size limit.")
@@ -244,6 +247,8 @@ def _verified_artifact(manifest: BackupManifest, component: str, expected_key: s
     item = matches[0]
     if not isinstance(item.get("size"), int) or not isinstance(item.get("sha256"), str):
         raise DemoBackupError("Backup manifest integrity metadata is incomplete.")
+    if item.get("encryption", {}).get("algorithm") != "AES-256-GCM":
+        raise DemoBackupError("Backup artifact encryption algorithm is unsupported.")
     return item
 
 
@@ -305,7 +310,7 @@ def _restore_objects_archive(archive_path: Path, destination: Path) -> dict[str,
                 seen.add(key)
                 size = entry.get("size")
                 digest = entry.get("sha256")
-                if not isinstance(size, int) or size < 0 or not isinstance(digest, str) or len(digest) != 64:
+                if not isinstance(size, int) or size < 0 or size > _MAX_SINGLE_OBJECT_BYTES or not isinstance(digest, str) or len(digest) != 64:
                     raise DemoBackupError("Object archive integrity metadata is invalid.")
                 total_size += size
                 if total_size > _MAX_OBJECT_BYTES:
@@ -318,7 +323,7 @@ def _restore_objects_archive(archive_path: Path, destination: Path) -> dict[str,
                 stream = archive.extractfile(matches[0])
                 if stream is None:
                     raise DemoBackupError("Object archive file cannot be read.")
-                content = stream.read(_MAX_OBJECT_BYTES + 1)
+                content = stream.read(_MAX_SINGLE_OBJECT_BYTES + 1)
                 if len(content) != size or hashlib.sha256(content).hexdigest() != digest:
                     raise DemoBackupError("Restored object failed size or SHA-256 verification.")
                 destination_storage.put(key, content)
@@ -357,6 +362,8 @@ def restore_demo_backup(
         raise DemoBackupError("Backup source is not the local Demo storage profile.")
     if any(manifest.payload["components"][name]["status"] != "completed" for name in ("database", "objects")):
         raise DemoBackupError("Backup manifest reports an incomplete component.")
+    if manifest.payload.get("encryption", {}).get("status") != "encrypted" or len(manifest.payload.get("artifacts", [])) != 2:
+        raise DemoBackupError("Backup manifest is incomplete or contains unexpected artifacts.")
 
     output.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{output.name}.restore-", dir=output.parent))
