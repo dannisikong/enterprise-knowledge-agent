@@ -16,8 +16,8 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A3 已合并；A4–A6 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
-| P0 | E：PR #15–#50 线上部署与验收 | 待验收 | PR #15–#49 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A4 已合并；A5–A6 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
+| P0 | E：PR #15–#52 线上部署与验收 | 待验收 | PR #15–#52 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 检索评估 | 已完成（离线基准结果已归档） | Keyword、Vector、Hybrid 三种模式的 Recall、Evidence Recall、Evidence Complete 和 MRR 已完成对比 |
 | P1 | 答案质量评估 | 进行中（2.2.1–2.2.4 已完成；2.2.5 待真实 Trace） | 标注集、评分规范、离线评估器和自动化验证已合并；尚无真实回答可供人工评分 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
@@ -170,7 +170,7 @@
 | A1 | `chore/free-demo-storage-profile-a1` | 环境模板默认值与免费 Demo 存储架构说明 | 已合并（PR #48，merge commit `3e34662383d2fac38c8f7b0a53aba250a113264b`；CI 全部成功（GitHub Actions run #47644060680）；未部署） |
 | A2 | `feat/demo-runtime-safeguards-a2` | 增加 Demo 模式运行时保护，拒绝云端 DATABASE_URL / R2 选择器；保留 production fail-closed 预检 | 已合并（PR #49；CI 全部成功，GitHub Actions run #47645365491；未部署） |
 | A3 | `feat/demo-corpus-seed-a3` | 六份受版本控制的演示样例文档按 Session 幂等初始化/恢复，不覆盖用户数据 | 已完成（PR #50 已合并；CI 全部成功；尚未部署） |
-| A4 | 待规划 | 检测 SQLite/本地源文件缺失，向用户/管理员提供明确状态和恢复提示 | 待开始 |
+| A4 | `feat/demo-storage-health-a4` + `feat/demo-storage-health-ui-a4` | 后端只读状态检测、前端状态面板、恢复边界提示与 H5 适配 | 已完成（PR #51、#52 已合并；CI 全部成功；尚未部署） |
 | A5 | 待规划 | 验证本地加密备份/恢复在免费 Demo 模式下的可操作路径，明确非自动备份边界 | 待开始 |
 | A6 | 待规划 | 全量自动化测试、文档清理与求职 Demo 验收 | 待开始 |
 
@@ -187,6 +187,17 @@ A2 交付边界（PR #49）：
 - 新增 Demo 配置、适配器选择和错误云端配置拒绝测试；补充 `docs/DEMO_RUNTIME_A2.md`。
 - PR #49 已由用户确认合并。GitHub Actions run #47645365491 的 Backend tests（含 PostgreSQL migration/integration）、Frontend typecheck/build、Storage cutover drill report 三个 Job 全部 success。
 - 未创建/访问 Neon 或 Cloudflare 资源，未修改 Render 环境变量，未迁移生产数据，未部署。
+
+A3 交付边界（PR #50）：
+- 六份受版本控制的 B2 Markdown 样例按 Session 幂等初始化/恢复；不覆盖用户同名上传文件，不调用外部 Provider。
+- 若 SQLite 与 Session 同时丢失，需要新建 Session 后重新初始化；不能恢复旧会话、聊天历史、用户上传文件或 Trace。
+
+A4 交付边界（PR #51、#52）：
+- PR #51 新增只读接口 `GET /demo/status`，按当前 Session 检查 SQLite、本地对象存储、六份演示样例和 Embedding 状态；不自动修复、不创建数据库/目录、不调用外部 Provider。
+- PR #52 在知识库管理区展示数据库、文件存储、演示样例和 Embedding 状态，展示文档计数、恢复边界和 Render Free 临时存储警告；支持手动刷新并适配 H5。
+- PR #51 merge commit：`e5ff6837c1019c2728a2ab8e38aae88809e8eb81`；PR #52 merge commit：`bf1cdf9af567f13639e1e1ea5d83adcf39e91014`。
+- PR #52 GitHub Actions run #47758003667：Backend tests、Frontend typecheck/build、Storage cutover drill report 三个 Job 全部 success。
+- A4 仅完成代码与 CI 验证；没有部署、修改 Render 环境变量、创建云资源或迁移生产数据。Render Free 本地存储仍为临时存储。
 
 ## 阶段 E：部署与线上验收
 
