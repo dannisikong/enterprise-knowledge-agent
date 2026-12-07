@@ -861,3 +861,32 @@
 ### 下一步
 - A1、A2 已完成；下一阶段 A3：将六份演示样例文档纳入版本控制，并设计安全、幂等的初始化/恢复流程，不能覆盖用户数据。
 - A3 开发前先提交具体实现方案与独立分支/PR计划，等待用户确认。
+
+
+## 2026-12-07 — A3 演示样例文档初始化与恢复合并完成（PR #50）
+
+### 交付内容
+- PR #50：https://github.com/dannisikong/enterprise-knowledge-agent/pull/50，用户确认已合并至 `main`。
+- 分支：`feat/demo-corpus-seed-a3`；PR Head SHA：`5459d562021c6e32fc1920f54dcebb295f2f9d72`。
+- Merge commit：`dfc5c862f8ad2734bac3ca9ef4c65eca69285abc`。
+- 新增 `backend/app/services/demo_corpus_service.py`：使用六份受版本控制的 B2 Markdown fixture，按 Session 和稳定 fixture key 初始化/恢复；重复执行幂等。
+- 新增 `POST /demo/corpus/initialize`，要求当前 Session 认证；前端增加显式初始化/恢复按钮和 Render Free 临时存储风险提示。
+- 不通过文件名识别样例，不覆盖用户上传的同名文件；不同 Session 的样例彼此隔离。
+- 删除样例后可由用户显式触发恢复；缺失本地对象、文档记录或 chunks 时按设计补齐。
+- 初始化/恢复不调用 Embedding、LLM、Reranker 或其他外部 Provider；新建/重建 chunks 标记为 embedding pending，关键词检索仍可使用。
+- 新增测试覆盖首次导入、幂等、Session 隔离、同名用户文件保护、删除后恢复、本地对象缺失恢复和不调用 Embedding provider；新增 `docs/DEMO_CORPUS_A3.md`。
+
+### CI 验证
+- GitHub Actions Run #47749471233：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47749471233，最终 `completed / success`。
+- Backend tests：success。
+- Frontend typecheck and build：success。
+- Storage cutover drill report：success。
+
+### 操作边界
+- 未创建云资源，未调用外部模型 API。
+- 未读取/导出/迁移生产数据，未修改 Render 环境变量或线上配置，未部署。
+- A3 只能从仓库恢复六份演示样例；若 SQLite 与 Session 同时丢失，需要新建 Session 重新初始化，不能恢复旧会话、聊天历史、用户上传文件或 Trace。
+
+### 下一步
+- A3 已完成代码合并与 CI 验证，尚未部署。
+- 下一阶段 A4：检测 SQLite/本地源文件缺失，向用户/管理员提供明确状态和恢复提示。先提交实施方案与独立分支/PR计划，等待用户确认后再开发。
