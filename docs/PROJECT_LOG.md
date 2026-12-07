@@ -933,3 +933,36 @@
 - A4 后端和前端两部分均已合并，A1–A4 代码阶段完成；A5（免费 Demo 手动备份/恢复可操作路径）和 A6（全量自动化测试、文档清理与 Demo 验收）仍待规划/实施。
 - 未创建或访问 Neon、Cloudflare R2 等云资源；未调用外部模型 API；未读取/迁移生产数据。
 - 未修改 Render 环境变量、线上配置或部署。代码合并与 CI 通过不代表线上已启用或验证。
+
+
+
+## 2026-12-07 — A5a 免费 Demo 本地加密备份与隔离恢复合并完成（PR #53）
+
+### 交付内容
+- PR #53：https://github.com/dannisikong/enterprise-knowledge-agent/pull/53，用户确认合并至 `main`。
+- 分支：`feat/demo-backup-core-a5a`；最终 Head SHA：`b3b06e167aec52df94d8fcb4e2a6f535671d6a07`。
+- Squash merge commit：`6bcd2e764254427cbcc684c9fa6db2dec41054d8`。
+- 新增 `backend/app/storage/demo_backup.py`，提供 `keygen`、`backup`、`restore` 三个 CLI 子命令。
+- 备份使用 SQLite Backup API 创建一致性数据库快照，并对 LocalObjectStorage 全量对象归档；数据库与对象归档分别使用 AES-256-GCM 加密。
+- Backup Manifest 记录组件状态、加密算法、密文大小、SHA-256 和非秘密 Key Reference；恢复前验证 Manifest、密文摘要与认证，恢复后验证 SQLite `PRAGMA quick_check` 和每个对象的大小/哈希。
+- 恢复只写入全新隔离目录，不覆盖现有目录或在线数据；对象归档逐项校验成员路径，不使用不安全的批量解压。
+- 新增 `backend/tests/test_demo_backup.py` 与 `docs/DEMO_BACKUP_A5A.md`，覆盖备份恢复往返、空对象目录、目标覆盖拒绝、错误密钥、密文篡改、损坏 Manifest、路径穿越、失败清理及 Demo 配置约束。
+
+### CI 验证
+- GitHub Actions Run #47768021211：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47768021211，最终 `completed / success`。
+- Backend tests：270 passed / 6 skipped。
+- PostgreSQL Alembic migration 与 PostgreSQL 16 integration tests：success。
+- Frontend typecheck and build：success。
+- Storage cutover drill report：success。
+
+### 使用约束与操作边界
+- CLI 仅支持 `APP_ENV=demo` + SQLite + LocalObjectStorage，拒绝设置 `DATABASE_URL` 或选择 R2。
+- 执行备份前必须停止应用及其他可能写入数据库/对象文件的进程；SQLite Backup API 保证数据库快照一致性，但数据库和对象文件之间的一致性依赖同一维护窗口。
+- 备份密钥由用户本地生成并独立保管，不得提交到仓库或与备份文件放在一起；丢失密钥无法恢复。
+- 备份包含完整数据库与上传对象，属于敏感数据。Render Free 临时文件系统不能作为唯一备份副本。
+- 恢复只用于新目录的隔离验证，不会自动替换线上数据；线上覆盖恢复需另行设计和授权。
+- 本次未创建 Neon/R2 或其他云资源，未调用模型 API，未读取/迁移生产数据，未修改 Render 环境变量、线上配置或部署。
+- A5a 仅完成本地备份/恢复核心；管理员认证备份下载入口（A5b）仍待开发与单独确认。
+
+### 下一步
+- A5a 已完成并合并。下一步为 A5b：管理员认证保护的手动备份下载接口及后台状态展示。需先提交实施方案/PR 计划并取得用户确认；不得自动开始。
