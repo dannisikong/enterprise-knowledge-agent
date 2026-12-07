@@ -1024,3 +1024,29 @@
 - A6b：验证关键端到端业务流程（Session、文档上传/解析/分块/索引、检索、多轮问答、流式引用、Trace/反馈、Demo 状态、管理员备份下载）。优先复用现有 pytest/Vitest；只有确有必要时才引入免费浏览器测试方案。
 - A6c：清理 README/架构说明，补齐系统数据流与安全/容错说明、5–8 分钟演示脚本和最终验收清单。
 - A6b/A6c 均需分别创建分支与 PR，CI 通过后等待用户确认合并；不部署、不创建付费资源、不调用真实模型 API。
+
+
+## 2026-12-07 — A6b-1 后端端到端流程测试合并完成（PR #56）
+
+### 交付内容
+- PR #56：https://github.com/dannisikong/enterprise-knowledge-agent/pull/56，已合并至 `main`。
+- 分支：`test/a6b-backend-e2e`；Head SHA：`0f7337b00848b7271f0a2799332f8a369e7e94ad`。
+- Merge commit：`e8b87e2d41e0a9aeaaa56aeba27ae478d7ea5c29`。
+- 新增 `backend/tests/test_a6b_end_to_end.py` 两条 API 级端到端测试：
+  - TXT 上传、文档列表、关键词检索、流式问答、持久化消息/引用、Trace 详情及反馈。
+  - ZIP 批量导入、文档检索及跨 Session 隔离。
+- 使用临时 SQLite、本地对象存储和 Mock LLM stream，不调用真实模型 API。
+
+### CI 验证
+- GitHub Actions Run #47792356431（Run #298）：所有 Job 最终 success。
+- Backend tests、PostgreSQL Alembic migration、PostgreSQL 16 integration、Frontend tests/typecheck/build、Storage cutover drill report 均通过。
+
+### 操作边界
+- 仅增加测试；未修改业务运行逻辑。
+- 未创建付费资源、未调用真实模型 API、未修改 Render 配置、未部署、未迁移生产数据。
+
+### 下一步
+- A6b-2：前后端关键交互验证。
+- A6b-3：完整流程回归与测试报告。
+- A6c：README、架构/数据流/安全说明、演示脚本及最终验收清单。
+- 各阶段仍使用独立分支/PR，CI 通过后由用户确认合并。
