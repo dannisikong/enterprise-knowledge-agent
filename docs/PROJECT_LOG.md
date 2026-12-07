@@ -913,3 +913,23 @@
 - PR #51 只完成后端状态检测；A4 的前端状态展示仍待 PR #52。
 - 未创建云资源、未调用模型 API、未读取/迁移生产数据、未修改 Render 环境变量或部署。
 - 下一步在独立分支完成前端状态展示、异常说明和 H5 适配；A4整体完成后再进入 A5。
+
+## 2026-12-07 — A4 免费 Demo 存储状态检测与前端展示合并完成（PR #51、#52）
+
+### 交付内容
+- PR #51：[A4 backend storage health check](https://github.com/dannisikong/enterprise-knowledge-agent/pull/51)，已合并；merge commit：`e5ff6837c1019c2728a2ab8e38aae88809e8eb81`。
+- PR #51 新增只读接口 `GET /demo/status`，使用当前 Session 认证，检查 SQLite、本地对象存储、六份演示样例和 Embedding 索引状态；缺失样例源对象只报告，不自动恢复。
+- PR #52：[A4 frontend storage health panel](https://github.com/dannisikong/enterprise-knowledge-agent/pull/52)，已由用户确认合并；分支：`feat/demo-storage-health-ui-a4`；Head SHA：`12180617588bb3ccd5e7904ee7b64f24968cf7fd`；Squash merge commit：`bf1cdf9af567f13639e1e1ea5d83adcf39e91014`。
+- PR #52 在知识库管理区展示数据库、本地文件存储、演示样例和 Embedding 状态，显示样例/文档计数、用户上传/会话/向量索引恢复边界和 Render Free 临时存储警告；支持手动刷新，并适配 H5。
+- 状态刷新为只读操作，不触发样例初始化、自动修复、重新索引或外部模型调用。
+
+### CI 验证
+- PR #52 GitHub Actions Run #47758003667：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47758003667，最终 `completed / success`。
+- Backend tests：success，包含 PostgreSQL migration/integration 检查。
+- Frontend typecheck and build：success，包含前端测试与构建。
+- Storage cutover drill report：success。
+
+### 操作边界与阶段结论
+- A4 后端和前端两部分均已合并，A1–A4 代码阶段完成；A5（免费 Demo 手动备份/恢复可操作路径）和 A6（全量自动化测试、文档清理与 Demo 验收）仍待规划/实施。
+- 未创建或访问 Neon、Cloudflare R2 等云资源；未调用外部模型 API；未读取/迁移生产数据。
+- 未修改 Render 环境变量、线上配置或部署。代码合并与 CI 通过不代表线上已启用或验证。
