@@ -41,12 +41,15 @@ type DemoStatus = {
   storage_warning: string;
   recovery_guidance: { demo_corpus: string; user_uploads: string; session_data: string; embedding: string };
 };
-const statusLabel = (value: string) => ({
-  ok: "正常", unavailable: "不可用", initialized: "已初始化", not_initialized: "未初始化",
-  partial: "部分缺失", needs_recovery: "需要恢复", storage_unavailable: "存储不可用",
-  unknown: "未知", indexed: "已索引", pending: "待索引", indexing: "索引中",
-  failed: "索引失败", not_applicable: "暂无文档",
-}[value] || value);
+const statusLabel = (value: string) => {
+  const labels: Record<string, string> = {
+    ok: "正常", unavailable: "不可用", initialized: "已初始化", not_initialized: "未初始化",
+    partial: "部分缺失", needs_recovery: "需要恢复", storage_unavailable: "存储不可用",
+    unknown: "未知", indexed: "已索引", pending: "待索引", indexing: "索引中",
+    failed: "索引失败", not_applicable: "暂无文档",
+  };
+  return labels[value] || value;
+};
 const statusTone = (value: string) => ["ok", "initialized", "indexed"].includes(value) ? "ok"
   : ["unavailable", "needs_recovery", "storage_unavailable", "failed", "unknown"].includes(value) ? "error" : "warning";
 
