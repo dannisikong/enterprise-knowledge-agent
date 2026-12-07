@@ -49,7 +49,7 @@ The repository CI workflow remains the authoritative automated gate:
 - Frontend: Vitest, TypeScript project build/typecheck, and Vite production build.
 - Storage cutover drill report: generated and uploaded as a workflow artifact.
 
-A6a's final CI run and exact pass/skip counts are recorded in the PR and appended here after the workflow completes.
+Initial PR validation completed successfully: [GitHub Actions run #293](https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47785689223). Backend tests, PostgreSQL migration and integration tests, frontend tests/build, and the storage cutover drill report all completed with success. The PR's latest commit is revalidated by CI separately.
 
 ## Known limits / follow-up
 
