@@ -92,7 +92,7 @@ Frontend tests, typecheck and production build:
 
 ```bash
 cd frontend
-npm test -- --run
+npm test
 npm run build
 ```
 
