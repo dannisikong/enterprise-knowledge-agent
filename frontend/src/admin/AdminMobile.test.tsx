@@ -3,9 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import AdminApp from "./AdminApp";
 import Dashboard from "./Dashboard";
 import TraceList from "./TraceList";
-import { getAdminDashboard, getAdminTraces, logoutAdmin, restoreAdminSession } from "./adminApi";
+import BackupPanel from "./BackupPanel";
+import { createAdminBackup, downloadAdminBackup, getAdminDashboard, getAdminTraces, logoutAdmin, restoreAdminSession } from "./adminApi";
 
 vi.mock("./adminApi", () => ({
+  createAdminBackup: vi.fn(),
+  downloadAdminBackup: vi.fn(),
   getAdminDashboard: vi.fn(),
   getAdminTraces: vi.fn(),
   getAdminTrace: vi.fn(),
@@ -50,6 +53,7 @@ const traceFixture = {
 describe("admin mobile experience", () => {
   beforeEach(() => {
     vi.mocked(restoreAdminSession).mockResolvedValue(true);
+    vi.mocked(createAdminBackup).mockResolvedValue({ status: "ready", backup_id: "backup-001", expires_in_seconds: 600, archive_size: 2048, database_size: 1024, objects_count: 2, objects_size: 512 });
     vi.mocked(logoutAdmin).mockResolvedValue();
     vi.mocked(getAdminDashboard).mockResolvedValue(dashboardFixture);
     vi.mocked(getAdminTraces).mockResolvedValue({ items: [traceFixture], total: 1, limit: 20, offset: 0 });
@@ -75,6 +79,24 @@ describe("admin mobile experience", () => {
     expect(within(totalRequestsCard as HTMLElement).getByText("12", { selector: "strong" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "30 天" }));
     await waitFor(() => expect(getAdminDashboard).toHaveBeenLastCalledWith(30));
+  });
+
+  it("creates and starts downloading an encrypted backup from the admin console", async () => {
+    render(<AdminApp />);
+    fireEvent.click(await screen.findByRole("button", { name: /加密备份/ }));
+    expect(await screen.findByText("备份安全说明")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /生成并下载加密备份/ }));
+    await waitFor(() => {
+      expect(createAdminBackup).toHaveBeenCalledTimes(1);
+      expect(downloadAdminBackup).toHaveBeenCalledWith();
+    });
+    expect(await screen.findByText(/backup-001/)).toBeTruthy();
+  });
+
+  it("explains the backup storage and key safety boundaries", () => {
+    render(<BackupPanel />);
+    expect(screen.getByText(/Render Free 本地磁盘是临时存储/)).toBeTruthy();
+    expect(screen.getByText(/BACKUP_ENCRYPTION_KEY/)).toBeTruthy();
   });
 
   it("renders trace cards and opens the selected diagnostic record", async () => {
