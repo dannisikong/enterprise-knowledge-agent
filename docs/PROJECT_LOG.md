@@ -890,3 +890,26 @@
 ### 下一步
 - A3 已完成代码合并与 CI 验证，尚未部署。
 - 下一阶段 A4：检测 SQLite/本地源文件缺失，向用户/管理员提供明确状态和恢复提示。先提交实施方案与独立分支/PR计划，等待用户确认后再开发。
+
+
+## 2026-12-07 — A4 后端存储状态检测合并完成（PR #51）
+
+### 交付内容
+- PR #51：https://github.com/dannisikong/enterprise-knowledge-agent/pull/51，用户确认已合并至 `main`。
+- 分支：`feat/demo-storage-health-a4`；PR Head SHA：`ba1157693824e3ba1a8e1d6493c2b9f732449d8b`。
+- Merge commit：`e5ff6837c1019c2728a2ab8e38aae88809e8eb81`。
+- 新增 `backend/app/services/demo_storage_health_service.py` 和只读接口 `GET /demo/status`，按当前 Session 返回 SQLite、本地对象存储、六份演示样例和 Embedding 状态。
+- 检查样例源对象缺失但不自动恢复；不创建目录/数据库、不做全量文件扫描、不触发 Embedding/LLM/其他外部 Provider。
+- 响应明确说明 Render Free 本地存储为临时存储，以及样例可恢复、用户上传文件/旧 Session/聊天历史/Trace 不保证可恢复等边界。
+- 新增 `backend/tests/test_demo_storage_health.py`，覆盖样例未初始化、初始化后 embedding pending、源对象缺失、SQLite 缺失且不自动创建等场景。
+
+### CI 验证
+- GitHub Actions Run #47752909699：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47752909699，最终 `completed / success`。
+- Backend tests：success。
+- Frontend typecheck and build：success。
+- Storage cutover drill report：success。
+
+### 操作边界与下一步
+- PR #51 只完成后端状态检测；A4 的前端状态展示仍待 PR #52。
+- 未创建云资源、未调用模型 API、未读取/迁移生产数据、未修改 Render 环境变量或部署。
+- 下一步在独立分支完成前端状态展示、异常说明和 H5 适配；A4整体完成后再进入 A5。
