@@ -401,3 +401,33 @@ h1 { font-size: 21px; margin: 7px 0 0; font-weight: 600; }
   .file-info { flex: 1 1 calc(100% - 54px); }
   .document-actions { width: 100%; justify-content: flex-end; padding-left: 49px; }
 }
+
+
+/* Free Demo storage health and recovery guidance */
+.demo-health-panel { margin: 18px 0 22px; padding: 17px; border: 1px solid #34435b; border-radius: 13px; background: #121e30; }
+.demo-health-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.demo-health-heading h3 { margin: 0; color: #edf1fb; font-size: 15px; }
+.demo-health-heading p { margin: 5px 0 0; color: #91a0b8; font-size: 11px; }
+.demo-health-refresh { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid #43516a; border-radius: 8px; color: #dce4f3; background: #1b2a40; font: inherit; font-size: 11px; cursor: pointer; }
+.demo-health-refresh:disabled { opacity: .55; cursor: wait; }
+.demo-health-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.demo-health-item { display: flex; align-items: center; justify-content: space-between; gap: 7px; min-width: 0; padding: 10px; border: 1px solid #2e3d54; border-radius: 9px; background: #172438; }
+.demo-health-item > span { color: #aab7ca; font-size: 11px; }
+.demo-health-badge { flex-shrink: 0; padding: 3px 7px; border-radius: 20px; font-size: 10px; font-weight: 600; }
+.demo-health-badge.ok { color: #8dd8b1; background: #183d34; }
+.demo-health-badge.warning { color: #f1cc83; background: #493a20; }
+.demo-health-badge.error { color: #f0a1a1; background: #482a33; }
+.demo-health-detail { margin: 12px 0 0; color: #aab7ca; font-size: 11px; line-height: 1.6; }
+.demo-health-guidance { display: grid; gap: 5px; margin-top: 11px; padding-top: 10px; border-top: 1px solid #2d3b51; }
+.demo-health-guidance p { margin: 0; color: #9eacc1; font-size: 11px; line-height: 1.55; }
+.demo-health-guidance strong { color: #dce4f3; }
+.demo-health-warning, .demo-health-error { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 11px; border: 1px solid #66502d; border-radius: 8px; color: #f0cc8a; background: #332a1d; font-size: 11px; line-height: 1.55; }
+.demo-health-warning svg, .demo-health-error svg { flex: 0 0 auto; margin-top: 1px; }
+.demo-health-error { margin: 0 0 12px; border-color: #65414a; color: #f0aaaa; background: #321f2a; }
+@media (max-width: 760px) {
+  .demo-health-panel { padding: 13px; }
+  .demo-health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .demo-health-item { align-items: flex-start; flex-direction: column; padding: 9px; }
+  .demo-health-heading { align-items: center; }
+  .demo-health-refresh { flex-shrink: 0; }
+}
