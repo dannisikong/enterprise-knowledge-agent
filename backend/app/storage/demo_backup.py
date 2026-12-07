@@ -282,6 +282,7 @@ def _restore_sqlite(plain_database: Path, destination: Path) -> None:
 
 
 def _restore_objects_archive(archive_path: Path, destination: Path) -> dict[str, int]:
+    destination.mkdir(parents=True, exist_ok=True)
     destination_storage = LocalObjectStorage(destination)
     try:
         with tarfile.open(archive_path, mode="r:gz") as archive:
@@ -332,9 +333,7 @@ def _restore_objects_archive(archive_path: Path, destination: Path) -> dict[str,
             if actual_names != expected_names or any(not item.isfile() for item in members):
                 raise DemoBackupError("Object archive contains unexpected or unsafe entries.")
             return {"count": len(entries), "total_size": total_size}
-    except (tarfile.TarError, UnicodeDecodeError, json.JSONDecodeError, OSError) as error:
-        if isinstance(error, DemoBackupError):
-            raise
+    except (tarfile.TarError, UnicodeDecodeError, json.JSONDecodeError, OSError):
         raise DemoBackupError("Object archive is damaged or invalid.") from None
 
 
