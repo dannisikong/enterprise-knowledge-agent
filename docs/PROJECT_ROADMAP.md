@@ -1,6 +1,6 @@
 # Enterprise Knowledge Agent — Project Roadmap
 
-> 本文档是项目待办与阶段状态的唯一事实来源。最后更新：2026-12-06  
+> 本文档是项目待办与阶段状态的唯一事实来源。最后更新：2026-12-07  
 > 状态只反映已核实的代码/交付进度；代码合并不等于线上部署或验收。
 
 ## 状态定义
@@ -16,10 +16,10 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：免费 Demo 存储架构调整 | 进行中（A1 已合并；A2–A6 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
-| P0 | E：PR #15–#43 线上部署与验收 | 待验收 | PR #15–#43 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
-| P1 | B2 Vector / Hybrid 评估结果补齐与对比 | 进行中 | Keyword 结果已记录；Vector/Hybrid 完整结果需补齐 |
-| P1 | 答案质量评估集与忠实度评估 | 进行中（2.2.1/2.2.2 在独立分支实现，待 CI/审核） | 为 B2 40 题补充参考答案、原子事实与拒答约束；定义人工可复核评分规范；评估器尚未开发 |
+| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A2 已合并；A3–A6 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
+| P0 | E：PR #15–#49 线上部署与验收 | 待验收 | PR #15–#49 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
+| P1 | B2 Vector / Hybrid 检索评估 | 已完成（离线基准结果已归档） | Keyword、Vector、Hybrid 三种模式的 Recall、Evidence Recall、Evidence Complete 和 MRR 已完成对比 |
+| P1 | 答案质量评估 | 进行中（2.2.1–2.2.4 已完成；2.2.5 待真实 Trace） | 标注集、评分规范、离线评估器和自动化验证已合并；尚无真实回答可供人工评分 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
 | P2 | 剩余故障容错场景 | 待开始 | 数据库/磁盘、并发会话、索引、流式中断、资源限制等 |
 | P2 | 工程文档与求职作品集收尾 | 待开始 | 架构、安全、部署、评估报告、README、演示材料 |
@@ -168,7 +168,7 @@
 | 子阶段 | 分支 | 内容 | 状态 |
 |---|---|---|---|
 | A1 | `chore/free-demo-storage-profile-a1` | 环境模板默认值与免费 Demo 存储架构说明 | 已合并（PR #48，merge commit `3e34662383d2fac38c8f7b0a53aba250a113264b`；CI 全部成功（GitHub Actions run #47644060680）；未部署） |
-| A2 | 待规划 | 增加 Demo 模式运行时保护，避免误将云端 DATABASE_URL / R2 配置作为默认依赖；核对生产预检和就绪检查的模式边界 | 待开始 |
+| A2 | `feat/demo-runtime-safeguards-a2` | 增加 Demo 模式运行时保护，拒绝云端 DATABASE_URL / R2 选择器；保留 production fail-closed 预检 | 已合并（PR #49；CI 全部成功，GitHub Actions run #47645365491；未部署） |
 | A3 | 待规划 | 六份受版本控制的演示样例文档幂等初始化/恢复，不覆盖用户数据 | 待开始 |
 | A4 | 待规划 | 检测 SQLite/本地源文件缺失，向用户/管理员提供明确状态和恢复提示 | 待开始 |
 | A5 | 待规划 | 验证本地加密备份/恢复在免费 Demo 模式下的可操作路径，明确非自动备份边界 | 待开始 |
@@ -180,9 +180,17 @@ A1 交付边界：
 - A1 仅修改环境变量模板与文档；没有运行时代码变更、资源创建、Render 配置修改、生产数据迁移或部署。
 - PR #48 已由用户确认合并；GitHub Actions run #47644060680 在GitHub Actions run #47644060680：Backend tests、Frontend typecheck/build、Storage cutover drill report 全部 success。
 
+A2 交付边界（PR #49）：
+- 新增 `APP_ENV=demo` 专属配置校验：Demo 模式要求不设置 `DATABASE_URL`，并要求 `STORAGE_BACKEND=local` 或省略该变量；意外选择 PostgreSQL/R2 时明确拒绝启动/预检。
+- 保留 production/prod 模式原有 PostgreSQL/TLS + R2 fail-closed 要求；dev/test 模式行为保持原有约定。
+- 新增安全的 runtime readiness 检查结果，不泄露连接串、凭证或其他秘密。
+- 新增 Demo 配置、适配器选择和错误云端配置拒绝测试；补充 `docs/DEMO_RUNTIME_A2.md`。
+- PR #49 已由用户确认合并。GitHub Actions run #47645365491 的 Backend tests（含 PostgreSQL migration/integration）、Frontend typecheck/build、Storage cutover drill report 三个 Job 全部 success。
+- 未创建/访问 Neon 或 Cloudflare 资源，未修改 Render 环境变量，未迁移生产数据，未部署。
+
 ## 阶段 E：部署与线上验收
 
-PR #15–#48 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
+PR #15–#49 已合并，但线上部署/验收尚未得到确认。未经用户明确授权，不修改 Render 环境变量、不部署。
 
 待办：
 - [ ] 确认目标部署版本与 PR #15–#20 对应的 main 代码。
