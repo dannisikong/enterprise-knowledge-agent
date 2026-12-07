@@ -1,5 +1,3 @@
-import os
-
 from app.services import demo_corpus_service as service
 from app.services import document_service
 
@@ -8,11 +6,9 @@ def configure(tmp_path, monkeypatch):
     monkeypatch.setattr(document_service, "DATA_DIR", tmp_path)
     monkeypatch.setattr(document_service, "UPLOAD_DIR", tmp_path / "uploads")
     monkeypatch.setattr(document_service, "DB_PATH", tmp_path / "knowledge.db")
-    monkeypatch.setattr(service, "FIXTURE_DIR", service.FIXTURE_DIR)
     monkeypatch.setattr(document_service, "embeddings_configured", lambda: False)
     monkeypatch.setenv("APP_ENV", "demo")
     monkeypatch.setenv("STORAGE_BACKEND", "local")
-    service.initialize_storage = document_service.initialize_storage
 
 
 def test_demo_corpus_initialization_is_idempotent_and_session_scoped(tmp_path, monkeypatch):
