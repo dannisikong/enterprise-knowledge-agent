@@ -1050,3 +1050,28 @@
 - A6b-3：完整流程回归与测试报告。
 - A6c：README、架构/数据流/安全说明、演示脚本及最终验收清单。
 - 各阶段仍使用独立分支/PR，CI 通过后由用户确认合并。
+
+
+## 2026-12-07 — A6b-2 前端关键交互自动化测试合并完成（PR #57）
+
+### 交付内容
+- PR #57：https://github.com/dannisikong/enterprise-knowledge-agent/pull/57，已于 2026-12-07 合并至 `main`。
+- 分支：`test/a6b-frontend-flow`；最终提交：`d535a6d3c123456a59b5b999241dba06d3aae609`。
+- 新增 `frontend/src/App.flow.test.tsx`，覆盖：
+  1. 文档上传成功、解析/分块提示及文档列表刷新。
+  2. 上传失败提示、文件输入重置及重试入口。
+  3. SSE 流式回答、引用标记展示及来源证据展开。
+- 测试使用 mock API、内存 SSE 流和 jsdom，不访问真实后端、不调用真实 LLM/Embedding API、不使用付费测试服务。
+
+### CI 验证
+- GitHub Actions Run #47801919437（Run #304）：最终 `completed / success`。
+- Backend tests：success。
+- Frontend typecheck and build（含 Vitest）：success。
+- Storage cutover drill report：success。
+- 初始 CI 曾发现引用展开断言与当前 UI 交互不一致；已将断言修正为点击来源文档控件展开证据，最终提交的 CI 全部通过。
+
+### 操作边界与下一步
+- PR 仅新增前端自动化测试，没有修改运行时业务逻辑。
+- 未创建付费资源、未调用真实模型 API、未修改 Render 配置、未部署、未迁移生产数据。
+- A6b-2 已完成并合并。下一步 A6b-3：完整流程回归与测试报告；之后 A6c：README、架构/数据流/安全说明、演示脚本和最终验收清单。
+- 答案质量评估 2.2.5 仍需真实 Trace 与人工评分，不以模拟数据替代。
