@@ -15,7 +15,7 @@ import shutil
 import sqlite3
 import tarfile
 import tempfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 from app.storage.backup_manifest import BackupManifest
@@ -91,17 +91,23 @@ def _snapshot_sqlite(source_path: Path, destination_path: Path) -> None:
     if not source_path.is_file():
         raise DemoBackupError("The Demo SQLite database does not exist.")
     destination_path.parent.mkdir(parents=True, exist_ok=True)
-    source = sqlite3.connect(f"file:{source_path.resolve().as_posix()}?mode=ro", uri=True)
-    target = sqlite3.connect(destination_path)
+    source = None
+    target = None
     try:
+        source = sqlite3.connect(f"file:{source_path.resolve().as_posix()}?mode=ro", uri=True)
+        target = sqlite3.connect(destination_path)
         source.backup(target)
         check = target.execute("PRAGMA quick_check").fetchone()
         if not check or check[0] != "ok":
             raise DemoBackupError("SQLite snapshot failed its integrity check.")
         target.commit()
+    except sqlite3.Error:
+        raise DemoBackupError("SQLite snapshot failed.") from None
     finally:
-        target.close()
-        source.close()
+        if target is not None:
+            target.close()
+        if source is not None:
+            source.close()
 
 
 def _create_objects_archive(objects_directory: Path, archive_path: Path) -> dict[str, Any]:
@@ -252,17 +258,17 @@ def _verified_artifact(manifest: BackupManifest, component: str, expected_key: s
     return item
 
 
-def _verify_ciphertext(backup: LocalBackupStorage, artifact: dict[str, Any], target: Path, key: bytes) -> None:
-    key = artifact.get("key")
-    if not isinstance(key, str) or key.startswith("/") or any(part in {"", ".", ".."} for part in key.split("/")) or "\\" in key:
+def _verify_ciphertext(backup: LocalBackupStorage, artifact: dict[str, Any], target: Path, encryption_key: bytes) -> None:
+    artifact_key = artifact.get("key")
+    if not isinstance(artifact_key, str) or artifact_key.startswith("/") or any(part in {"", ".", ".."} for part in artifact_key.split("/")) or "\\" in artifact_key:
         raise DemoBackupError("Backup manifest contains an unsafe artifact path.")
-    source = backup._path(key)
+    source = backup._path(artifact_key)
     if not source.is_file():
         raise DemoBackupError("A required encrypted backup artifact is missing.")
     if source.stat().st_size != artifact["size"] or _sha256_file(source) != artifact["sha256"]:
         raise DemoBackupError("Encrypted backup artifact failed size or SHA-256 verification.")
     target.parent.mkdir(parents=True, exist_ok=True)
-    decrypt_backup_file(source, target, key)
+    decrypt_backup_file(source, target, encryption_key)
 
 
 
@@ -270,13 +276,16 @@ def _verify_ciphertext(backup: LocalBackupStorage, artifact: dict[str, Any], tar
 def _restore_sqlite(plain_database: Path, destination: Path) -> None:
     if not plain_database.is_file():
         raise DemoBackupError("Decrypted SQLite snapshot is missing.")
-    connection = sqlite3.connect(f"file:{plain_database.resolve().as_posix()}?mode=ro", uri=True)
     try:
-        result = connection.execute("PRAGMA quick_check").fetchone()
-        if not result or result[0] != "ok":
-            raise DemoBackupError("Restored SQLite database failed its integrity check.")
-    finally:
-        connection.close()
+        connection = sqlite3.connect(f"file:{plain_database.resolve().as_posix()}?mode=ro", uri=True)
+        try:
+            result = connection.execute("PRAGMA quick_check").fetchone()
+            if not result or result[0] != "ok":
+                raise DemoBackupError("Restored SQLite database failed its integrity check.")
+        finally:
+            connection.close()
+    except sqlite3.Error:
+        raise DemoBackupError("Restored SQLite database failed its integrity check.") from None
     shutil.copyfile(plain_database, destination)
     os.chmod(destination, 0o600)
 
