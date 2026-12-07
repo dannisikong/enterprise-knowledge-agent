@@ -46,6 +46,7 @@ export default function App() {
   const [reindexing, setReindexing] = useState(false);
   const [reindexingDocumentId, setReindexingDocumentId] = useState<string | null>(null);
   const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(null);
+  const [initializingDemoCorpus, setInitializingDemoCorpus] = useState(false);
   const [rerankEnabled, setRerankEnabled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [comparison, setComparison] = useState<ComparisonResult[]>([]);
@@ -72,6 +73,20 @@ export default function App() {
     const response = await apiFetch("/documents");
     if (!response.ok) throw new Error("无法加载文档列表");
     setDocuments(await response.json() as KnowledgeDocument[]);
+  };
+
+  const initializeDemoCorpus = async () => {
+    if (initializingDemoCorpus) return;
+    setInitializingDemoCorpus(true); setPageMessage(""); setPageError("");
+    try {
+      const response = await apiFetch("/demo/corpus/initialize", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || "演示样例初始化失败");
+      await loadDocuments();
+      setPageMessage("演示知识库已检查：新增 " + result.initialized_count + " 份，恢复 " + result.restored_count + " 份，已存在 " + result.unchanged_count + " 份。未调用 Embedding API，文档可先使用关键词检索。");
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : "演示样例初始化失败");
+    } finally { setInitializingDemoCorpus(false); }
   };
 
   const loadConversations = async () => {
@@ -423,7 +438,7 @@ export default function App() {
         </form>
         <div className="composer-hint">AI 回答仅以当前检索到的企业文档为依据；历史消息用于理解上下文，不作为事实来源。</div>
       </section> : <section className="documents-workspace">
-        <div className="section-heading"><div><h2>知识库文档</h2><p>上传企业资料，构建可检索的知识库。</p></div></div>
+        <div className="section-heading"><div><h2>知识库文档</h2><p>上传企业资料，构建可检索的知识库。</p></div><button type="button" className="secondary-action" onClick={initializeDemoCorpus} disabled={initializingDemoCorpus || uploading || deletingDocumentId !== null}>{initializingDemoCorpus ? "正在恢复样例…" : "初始化 / 恢复演示样例（6 份）"}</button></div><div className="notice warning">Render Free 使用临时文件存储，重启或重新部署后，用户上传文件和会话数据可能丢失。此操作只能从仓库恢复 6 份演示样例。</div>
         <input ref={uploadRef} className="hidden-input" type="file" accept=".pdf,.docx,.txt,.md,.zip" onChange={handleUpload} />
         <button className="upload-box" onClick={() => uploadRef.current?.click()} disabled={uploading}>
           {uploading ? <Loader2 className="spin" size={20} /> : <Upload size={20} />}

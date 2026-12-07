@@ -15,6 +15,7 @@ from app.admin_routes import router as admin_router
 from app.storage.object_storage import ObjectStorageError
 from app.storage.production_preflight import runtime_readiness, validate_production_configuration
 
+from app.services.demo_corpus_service import initialize_demo_corpus
 from app.services.document_service import (
     get_document_text,
     get_object_storage,
@@ -715,3 +716,13 @@ async def chat_stream(request: ChatRequest, session: dict = Depends(require_sess
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+@app.post("/demo/corpus/initialize", tags=["demo"])
+async def initialize_demo_corpus_route(session: dict = Depends(require_session)) -> dict:
+    try:
+        return initialize_demo_corpus(session["id"])
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except Exception as error:
+        logger.exception("Demo corpus initialization failed for session %s", session["id"])
+        raise HTTPException(status_code=500, detail="Unable to initialize demo knowledge documents.") from error
