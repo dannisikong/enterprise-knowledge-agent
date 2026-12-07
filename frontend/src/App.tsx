@@ -32,6 +32,24 @@ type SearchResult = {
   keyword_rank?: number; vector_rank?: number; rerank_score?: number;
 };
 type ComparisonResult = { mode: string; results: SearchResult[]; error?: string; fallback?: string; reranker?: string; rerankerError?: string };
+type DemoStatus = {
+  profile: "demo";
+  session: "valid";
+  checks: { database: string; object_storage: string; demo_corpus: string; embedding: string };
+  demo_corpus: { expected_count: number; initialized_count: number; missing_source_objects: number };
+  documents: { total: number; indexed: number; pending: number; indexing: number; failed: number };
+  storage_warning: string;
+  recovery_guidance: { demo_corpus: string; user_uploads: string; session_data: string; embedding: string };
+};
+const statusLabel = (value: string) => ({
+  ok: "正常", unavailable: "不可用", initialized: "已初始化", not_initialized: "未初始化",
+  partial: "部分缺失", needs_recovery: "需要恢复", storage_unavailable: "存储不可用",
+  unknown: "未知", indexed: "已索引", pending: "待索引", indexing: "索引中",
+  failed: "索引失败", not_applicable: "暂无文档",
+}[value] || value);
+const statusTone = (value: string) => ["ok", "initialized", "indexed"].includes(value) ? "ok"
+  : ["unavailable", "needs_recovery", "storage_unavailable", "failed", "unknown"].includes(value) ? "error" : "warning";
+
 const formatSize = (size: number) => size < 1024 * 1024 ? (size / 1024).toFixed(1) + " KB" : (size / 1024 / 1024).toFixed(1) + " MB";
 
 export default function App() {
@@ -47,6 +65,10 @@ export default function App() {
   const [reindexingDocumentId, setReindexingDocumentId] = useState<string | null>(null);
   const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(null);
   const [initializingDemoCorpus, setInitializingDemoCorpus] = useState(false);
+  const [demoStatus, setDemoStatus] = useState<DemoStatus | null>(null);
+  const [demoStatusLoading, setDemoStatusLoading] = useState(false);
+  const [demoStatusError, setDemoStatusError] = useState("");
+
   const [rerankEnabled, setRerankEnabled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [comparison, setComparison] = useState<ComparisonResult[]>([]);
@@ -69,6 +91,21 @@ export default function App() {
   const chatAbortRef = useRef<AbortController | null>(null);
   const activeConversationRef = useRef<string | null>(null);
 
+  const loadDemoStatus = async () => {
+    setDemoStatusLoading(true);
+    setDemoStatusError("");
+    try {
+      const response = await apiFetch("/demo/status");
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || "无法获取 Demo 存储状态");
+      setDemoStatus(result as DemoStatus);
+    } catch (error) {
+      setDemoStatusError(error instanceof Error ? error.message : "无法获取 Demo 存储状态");
+    } finally {
+      setDemoStatusLoading(false);
+    }
+  };
+
   const loadDocuments = async () => {
     const response = await apiFetch("/documents");
     if (!response.ok) throw new Error("无法加载文档列表");
@@ -82,7 +119,7 @@ export default function App() {
       const response = await apiFetch("/demo/corpus/initialize", { method: "POST" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || "演示样例初始化失败");
-      await loadDocuments();
+      await Promise.all([loadDocuments(), loadDemoStatus()]);
       setPageMessage("演示知识库已检查：新增 " + result.initialized_count + " 份，恢复 " + result.restored_count + " 份，已存在 " + result.unchanged_count + " 份。未调用 Embedding API，文档可先使用关键词检索。");
     } catch (error) {
       setPageError(error instanceof Error ? error.message : "演示样例初始化失败");
@@ -109,7 +146,7 @@ export default function App() {
     ensureSession().then(async () => {
       const response = await apiFetch("/health");
       if (!response.ok) throw new Error("API unavailable");
-      await Promise.all([loadDocuments(), loadConversations()]);
+      await Promise.all([loadDocuments(), loadConversations(), loadDemoStatus()]);
       if (alive) setHealth("ok");
     }).catch(() => { if (alive) { setHealth("error"); setPageError("服务连接失败，请刷新页面重试。"); } });
     return () => { alive = false; chatAbortRef.current?.abort(); };
@@ -372,7 +409,7 @@ export default function App() {
         </div>
         <div className="workspace-label workspace-secondary">工作空间</div>
         <button className={"nav-item" + (activeSection === "chat" ? " active" : "")} onClick={() => { setActiveSection("chat"); setMobileMenuOpen(false); }}><Sparkles size={17} /> 智能问答</button>
-        <button className={"nav-item" + (activeSection === "documents" ? " active" : "")} onClick={() => { setActiveSection("documents"); setMobileMenuOpen(false); }}><FileText size={17} /> 知识库管理</button>
+        <button className={"nav-item" + (activeSection === "documents" ? " active" : "")} onClick={() => { setActiveSection("documents"); setMobileMenuOpen(false); void loadDemoStatus(); }}><FileText size={17} /> 知识库管理</button>
       </>}
       <div className="sidebar-bottom"><div className={"status-dot " + (health === "ok" ? "online" : "")} />{!sidebarCollapsed && <span>API {health === "ok" ? "运行正常" : health === "error" ? "连接失败" : "检查中"}</span>}</div>
       <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(value => !value)} title={sidebarCollapsed ? "展开侧栏" : "收起侧栏"}>{sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button>
@@ -438,6 +475,35 @@ export default function App() {
         </form>
         <div className="composer-hint">AI 回答仅以当前检索到的企业文档为依据；历史消息用于理解上下文，不作为事实来源。</div>
       </section> : <section className="documents-workspace">
+        <section className="demo-health-panel" aria-label="Demo 存储状态">
+          <div className="demo-health-heading">
+            <div><h3>Demo 存储状态</h3><p>只读检查当前 Session 的数据与索引状态</p></div>
+            <button type="button" className="demo-health-refresh" onClick={() => void loadDemoStatus()} disabled={demoStatusLoading}>
+              {demoStatusLoading ? <Loader2 className="spin" size={14} /> : <RefreshCw size={14} />} 刷新状态
+            </button>
+          </div>
+          {demoStatusError && <div className="demo-health-error"><AlertCircle size={15} />{demoStatusError}</div>}
+          {demoStatus && <>
+            <div className="demo-health-grid">
+              {([
+                ["SQLite 数据库", demoStatus.checks.database],
+                ["本地文件存储", demoStatus.checks.object_storage],
+                ["演示样例", demoStatus.checks.demo_corpus],
+                ["Embedding 索引", demoStatus.checks.embedding],
+              ] as Array<[string, string]>).map(([label, value]) => <div className="demo-health-item" key={label}>
+                <span>{label}</span><strong className={"demo-health-badge " + statusTone(value)}>{statusLabel(value)}</strong>
+              </div>)}
+            </div>
+            <p className="demo-health-detail">演示样例：{demoStatus.demo_corpus.initialized_count}/{demoStatus.demo_corpus.expected_count} 份；缺失源文件 {demoStatus.demo_corpus.missing_source_objects} 份。文档 {demoStatus.documents.total} 份：已索引 {demoStatus.documents.indexed}，待索引 {demoStatus.documents.pending}，索引失败 {demoStatus.documents.failed}。</p>
+            <div className="demo-health-guidance">
+              <p><strong>样例恢复：</strong>{demoStatus.recovery_guidance.demo_corpus}</p>
+              <p><strong>用户上传：</strong>{demoStatus.recovery_guidance.user_uploads}</p>
+              <p><strong>会话数据：</strong>{demoStatus.recovery_guidance.session_data}</p>
+              <p><strong>向量索引：</strong>{demoStatus.recovery_guidance.embedding}</p>
+            </div>
+          </>}
+          <div className="demo-health-warning"><AlertCircle size={15} />{demoStatus?.storage_warning || "Render Free 本地文件系统为临时存储，重启、重新部署或实例替换后数据可能丢失。"}</div>
+        </section>
         <div className="section-heading"><div><h2>知识库文档</h2><p>上传企业资料，构建可检索的知识库。</p></div><button type="button" className="secondary-action" onClick={initializeDemoCorpus} disabled={initializingDemoCorpus || uploading || deletingDocumentId !== null}>{initializingDemoCorpus ? "正在恢复样例…" : "初始化 / 恢复演示样例（6 份）"}</button></div><div className="notice warning">Render Free 使用临时文件存储，重启或重新部署后，用户上传文件和会话数据可能丢失。此操作只能从仓库恢复 6 份演示样例。</div>
         <input ref={uploadRef} className="hidden-input" type="file" accept=".pdf,.docx,.txt,.md,.zip" onChange={handleUpload} />
         <button className="upload-box" onClick={() => uploadRef.current?.click()} disabled={uploading}>
