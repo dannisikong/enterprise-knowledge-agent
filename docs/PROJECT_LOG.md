@@ -835,3 +835,29 @@
 - A2：增加明确的 Demo 运行时保护，确认 `APP_ENV=demo` 下 SQLite + LocalObjectStorage 的选择和预检行为；保留 production fail-closed 安全边界。
 - A2 开发前先给出具体实现方案并等待用户确认；每个阶段仍独立分支/PR，CI 通过后由用户决定是否合并。
 - 不部署、不修改 Render 环境变量，除非用户另行明确授权。
+
+## 2026-12-07 — A2 免费 Demo 运行时保护合并完成（PR #49）
+
+### 交付内容
+- PR #49：[A2: add zero-cloud demo runtime safeguards](https://github.com/dannisikong/enterprise-knowledge-agent/pull/49)，用户已确认合并至 `main`。
+- 分支：`feat/demo-runtime-safeguards-a2`；PR Head SHA：`f62ec6cbd438580f360c91503a2f445ec18eb311`。
+- 在 `backend/app/storage/production_preflight.py` 中增加 `APP_ENV=demo` 专属配置验证：Demo 模式拒绝非空 `DATABASE_URL`，并要求 `STORAGE_BACKEND=local` 或省略；避免误连 Neon/R2。
+- production/prod 模式继续保留 PostgreSQL/TLS + R2 fail-closed 检查；dev/test 模式保持既有行为。
+- 增加 runtime readiness 检查辅助逻辑，安全返回 database/object storage 检查状态。
+- 新增/更新测试覆盖 Demo 默认 SQLite + LocalObjectStorage、拒绝 DATABASE_URL/R2 选择器及存储后端默认值。
+- 新增 `docs/DEMO_RUNTIME_A2.md`，并更新免费 Demo 存储说明。
+
+### CI 验证
+- GitHub Actions Run #47645365491：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47645365491，最终状态 `completed / success`。
+- Backend tests：success，包含 Alembic PostgreSQL migration 与 PostgreSQL 16 integration tests。
+- Frontend typecheck and build：success，包含前端测试与构建。
+- Storage cutover drill report：success，报告生成与 Artifact 上传成功。
+
+### 操作边界
+- 未创建或访问 Neon、Cloudflare R2 等云资源。
+- 未修改 Render 环境变量或线上配置；未迁移生产数据；未部署。
+- 本次为代码与文档合并，不代表 Render 线上已启用 `APP_ENV=demo`，也不代表线上运行状态已验证。
+
+### 下一步
+- A1、A2 已完成；下一阶段 A3：将六份演示样例文档纳入版本控制，并设计安全、幂等的初始化/恢复流程，不能覆盖用户数据。
+- A3 开发前先提交具体实现方案与独立分支/PR计划，等待用户确认。
