@@ -16,7 +16,7 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A5、A6a 已合并；A6b/A6c 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
+| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A5、A6a、A6b-1 已合并；A6b-2/A6b-3/A6c 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
 | P0 | E：PR #15–#55 线上部署与验收 | 待验收 | PR #15–#55 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 检索评估 | 已完成（离线基准结果已归档） | Keyword、Vector、Hybrid 三种模式的 Recall、Evidence Recall、Evidence Complete 和 MRR 已完成对比 |
 | P1 | 答案质量评估 | 进行中（2.2.1–2.2.4 已完成；2.2.5 待真实 Trace） | 标注集、评分规范、离线评估器和自动化验证已合并；尚无真实回答可供人工评分 |
@@ -365,3 +365,27 @@ D8b-1（PR #44）已将当前求职 Demo 的目标调整为 Neon Free + Cloudfla
 - 无运行时业务逻辑改动；测试使用临时本地数据和 mock，不调用真实 LLM/Embedding/Reranker，不创建付费资源，不修改 Render 配置，不部署。
 - A6a 仅为测试审计与有证据的备份失败路径补测；前端仍是 Vitest/Testing Library 组件测试，不等同于真实浏览器 E2E。真实 Trace 答案质量评估 2.2.5 仍待真实数据与人工评分。
 - 下一步：A6b 端到端关键流程验证；之后 A6c 文档与求职作品集收尾。仍按独立分支/PR、CI 通过后等待用户明确确认合并，不部署。
+
+
+## 2026-12-07 — A6b-1 后端端到端流程测试合并完成（PR #56）
+
+### 交付内容
+- PR #56：[test: add A6b backend end-to-end flows](https://github.com/dannisikong/enterprise-knowledge-agent/pull/56)，已于 2026-12-07 合并至 `main`。
+- 分支：`test/a6b-backend-e2e`；Head SHA：`0f7337b00848b7271f0a2799332f8a369e7e94ad`。
+- Merge commit：`e8b87e2d41e0a9aeaaa56aeba27ae478d7ea5c29`。
+- 新增 `backend/tests/test_a6b_end_to_end.py`，包含两条 API 级端到端测试：
+  1. TXT 上传 → 文档列表 → Keyword 检索 → 对话流式问答 → 消息/引用持久化 → Trace 详情 → 用户反馈。
+  2. ZIP 批量导入 → 文档可检索 → Session 之间文档和检索结果隔离。
+- 测试使用临时 SQLite、本地对象存储和 Mock LLM stream，不调用真实 LLM/Embedding/Reranker Provider，不访问线上数据。
+
+### CI 验证
+- GitHub Actions Run #47792356431（Run #298）：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47792356431，最终 `completed / success`。
+- Backend tests：success；PostgreSQL Alembic migration：success；PostgreSQL 16 integration tests：success。
+- Frontend tests、typecheck/build：success。
+- Storage cutover drill report：success。
+
+### 操作边界与阶段结论
+- 本 PR 只增加后端 API 端到端自动化测试，没有修改运行时业务逻辑。
+- 未调用真实模型 API，未创建付费资源，未修改 Render 环境变量/线上配置，未部署，未迁移生产数据。
+- A6b-1 已完成并合并；A6b-2 前后端关键交互验证、A6b-3 完整流程回归与报告仍待实施。
+- A6c 文档和作品集收尾仍待实施；答案质量评估 2.2.5 仍需真实 Trace 和人工评分。
