@@ -80,6 +80,11 @@ def test_demo_backup_supports_empty_object_storage(tmp_path):
     assert result["status"] == "completed"
     assert result["objects_count"] == 0
 
+    restored = tmp_path / "restored-empty"
+    restore_demo_backup(tmp_path / "backup", restored, encryption_key=b"k" * 32)
+    assert (restored / "uploads").is_dir()
+    assert list((restored / "uploads").iterdir()) == []
+
 
 def test_demo_backup_refuses_existing_output_and_cleans_failed_staging(tmp_path, monkeypatch):
     database, objects = _source_data(tmp_path)
