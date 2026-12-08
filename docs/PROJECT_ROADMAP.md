@@ -1,6 +1,6 @@
 # Enterprise Knowledge Agent — Project Roadmap
 
-> 本文档是项目待办与阶段状态的唯一事实来源。最后更新：2026-12-07  
+> 本文档是项目待办与阶段状态的唯一事实来源。最后更新：2026-12-08  
 > 状态只反映已核实的代码/交付进度；代码合并不等于线上部署或验收。
 
 ## 状态定义
@@ -16,13 +16,13 @@
 | 优先级 | 阶段/事项 | 状态 | 说明 |
 |---|---|---|---|
 | P0 | C：管理员监控后台前端（C1–C5） | 已完成（代码已合并；尚未部署） | 独立 `/admin` 入口、Dashboard、Trace 列表/详情、H5 适配与自动化测试均已合并 |
-| P0 | D：免费 Demo 存储架构调整 | 进行中（A1–A5、A6a、A6b-1–A6b-3 已合并；A6c 待开始） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
+| P0 | D：免费 Demo 存储架构调整 | 已完成（A1–A5、A6a、A6b、A6c 均已合并；未部署） | 不依赖 Cloudflare R2/Neon；默认采用 Render Free 本地 SQLite + LocalObjectStorage，接受临时存储；不创建付费资源 |
 | P0 | E：PR #15–#55 线上部署与验收 | 待验收 | PR #15–#55 代码均已合并；线上部署/环境变量变更仍需用户单独明确授权 |
 | P1 | B2 Vector / Hybrid 检索评估 | 已完成（离线基准结果已归档） | Keyword、Vector、Hybrid 三种模式的 Recall、Evidence Recall、Evidence Complete 和 MRR 已完成对比 |
 | P1 | 答案质量评估 | 进行中（2.2.1–2.2.4 已完成；2.2.5 待真实 Trace） | 标注集、评分规范、离线评估器和自动化验证已合并；尚无真实回答可供人工评分 |
 | P1 | 基于 Trace/反馈的 RAG 质量优化 | 待开始 | 优先分析 multi-document、complex 和 no-answer 场景 |
 | P2 | 剩余故障容错场景 | 待开始 | 数据库/磁盘、并发会话、索引、流式中断、资源限制等 |
-| P2 | 工程文档与求职作品集收尾 | 待开始 | 架构、安全、部署、评估报告、README、演示材料 |
+| P2 | 工程文档与求职作品集收尾 | 已完成（A6c 文档已合并；线上部署/真实数据验收仍单独待授权） | README、架构、安全与故障说明、5–8 分钟演示脚本、作品集验收清单已归档 |
 | 持续 | 项目档案维护 | 持续 | 在 `docs/` 中记录重要决策、每日进展、PR、测试和部署验收 |
 
 ## 阶段 C：管理员监控后台
@@ -415,3 +415,29 @@ D8b-1（PR #44）已将当前求职 Demo 的目标调整为 Neon Free + Cloudfla
 - GitHub Actions Run #47805249403：https://github.com/dannisikong/enterprise-knowledge-agent/actions/runs/47805249403，最终 `completed / success`；Backend tests、Frontend typecheck and build、Storage cutover drill report 三个 Job 全部 success。
 - 本 PR 仅新增回归报告文档，没有新增重复测试或修改运行时逻辑；未调用真实模型 API、未创建付费资源、未修改 Render 配置、未部署、未迁移生产数据。
 - A6b-3 已完成并合并。下一步 A6c：README/架构文档清理、系统数据流与安全/容错说明、5–8 分钟演示脚本和最终验收清单。答案质量评估 2.2.5 仍需真实 Trace 与人工评分。
+
+
+## 2026-12-08 — A6c 工程文档与求职作品集收尾合并完成（PR #59）
+
+### 交付内容
+- PR #59：[docs: finish A6c portfolio documentation](https://github.com/dannisikong/enterprise-knowledge-agent/pull/59)，已合并至 `main`。
+- 分支：`docs/a6c-portfolio-finish`；PR Head SHA：`e1eb071d120e5af8a8fd58f27d132b2e82d84f31`。
+- Merge commit：`de09b9c74594676f14fed4435900a836be6dfd44`。
+- README 已按当前免费 Demo 方案更新，修正 Embedding 示例为 `text-embedding-v1`，补充本地启动、测试命令及 Render Free 临时存储边界。
+- 新增 `docs/ARCHITECTURE.md`：组件结构、文档入库与 RAG 查询数据流、存储边界。
+- 新增 `docs/SECURITY_AND_FAILURE_MODES.md`：Session 隔离、上传限制、管理员认证/CSRF、限流、模型失败与回退、SSE 和备份限制。
+- 新增 `docs/DEMO_SCRIPT.md`：5–8 分钟作品集演示流程。
+- 新增 `docs/PORTFOLIO_ACCEPTANCE_CHECKLIST.md`：最终作品集验收清单。
+- 更新 `docs/PROJECT_CONTEXT.md`：当前项目交接、免费 Demo 架构、已完成里程碑和剩余限制。
+
+### 合并核验
+- GitHub PR #59 状态：`closed`，`merged=true`。
+- Merge commit：`de09b9c74594676f14fed4435900a836be6dfd44`。
+- 本次为纯文档变更；PR 描述记录文档内容交叉核对及前端测试命令核实。此处不将 PR 合并误报为线上部署或真实模型验收。
+
+### 操作边界与阶段结论
+- 未修改应用运行时逻辑或 CI workflow。
+- 未调用真实 LLM/Embedding/Reranker API，未创建付费资源，未修改 Render 环境变量/线上配置，未部署，未迁移生产数据。
+- A6c 已完成并合并；A1–A6c 免费 Demo 代码与文档收尾阶段完成。
+- 仍待单独处理：线上部署/验收（需用户另行授权）；答案质量评估 2.2.5（需真实 Trace 与人工评分）；基于真实 Trace/反馈的 RAG 质量优化；尚未覆盖的 SSE 中断、代理超时等故障场景。
+- Render Free 临时存储限制、真实浏览器 E2E 未覆盖及真实模型质量未验证等边界继续有效。
