@@ -92,7 +92,7 @@ async def admin_login(payload: AdminLoginRequest, request: Request, response: Re
         value=result["token"],
         httponly=True,
         secure=os.getenv("ADMIN_COOKIE_SECURE", "true").lower() in {"1", "true", "yes", "on"},
-        samesite="lax",
+        samesite="none",
         path="/",
         max_age=8 * 60 * 60,
     )
@@ -125,7 +125,7 @@ async def admin_logout(request: Request, response: Response,
     revoke_admin_session(admin_session, _client_ip(request))
     response.delete_cookie("admin_session", path="/", httponly=True,
                            secure=os.getenv("ADMIN_COOKIE_SECURE", "true").lower() in {"1", "true", "yes", "on"},
-                           samesite="lax")
+                           samesite="none")
     return {"logged_out": True}
 
 
