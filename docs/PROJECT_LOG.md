@@ -1103,3 +1103,25 @@
 - A6b-1、A6b-2、A6b-3 均已合并，A6b 自动化回归阶段完成。
 - 下一步 A6c：README 与架构文档清理、系统数据流/安全/容错说明、5–8 分钟演示脚本及最终验收清单。
 - A6c 仍按独立分支/PR 推进，CI 通过后由用户确认合并；不部署、不创建付费资源、不调用真实模型 API。
+
+
+## 2026-12-08 — A6c 工程文档与求职作品集收尾合并完成（PR #59）
+
+### 交付内容
+- PR #59：[docs: finish A6c portfolio documentation](https://github.com/dannisikong/enterprise-knowledge-agent/pull/59)，已合并至 `main`。
+- 分支：`docs/a6c-portfolio-finish`；PR Head SHA：`e1eb071d120e5af8a8fd58f27d132b2e82d84f31`。
+- Merge commit：`de09b9c74594676f14fed4435900a836be6dfd44`。
+- README 对齐当前免费 Demo 配置，修正 Embedding 示例为 `text-embedding-v1`，补充本地运行/测试命令和 Render Free 临时存储风险。
+- 新增 `docs/ARCHITECTURE.md`、`docs/SECURITY_AND_FAILURE_MODES.md`、`docs/DEMO_SCRIPT.md`、`docs/PORTFOLIO_ACCEPTANCE_CHECKLIST.md`。
+- 更新 `docs/PROJECT_CONTEXT.md`，记录当前架构、项目边界、已完成事项和剩余限制。
+
+### 合并核验与边界
+- 已从 GitHub PR #59 核实 `merged=true`，合并时间：2026-12-08 02:28:49 UTC。
+- PR 为纯文档整理；未修改运行时业务代码或 workflow。
+- 未调用真实模型 API、未创建付费资源、未修改 Render 配置/环境变量、未部署、未迁移生产数据。
+- PR 描述记录文档内容交叉核对和前端测试命令核实；本次不把文档合并等同于线上运行验收或真实模型质量验证。
+
+### 阶段结论与剩余事项
+- A6c 已完成并合并；A1–A6c 免费 Demo 工程收尾阶段完成。
+- 后续仍有独立事项：线上部署/验收（需用户单独授权）；答案质量评估 2.2.5（需真实 Trace 与人工评分）；基于真实 Trace/反馈的 RAG 质量优化；SSE 中断/代理超时等剩余故障场景。
+- Render Free 临时文件系统仍可能丢失 SQLite、上传文件、Session、聊天历史和 Trace；手动加密备份不等于自动异地备份。
