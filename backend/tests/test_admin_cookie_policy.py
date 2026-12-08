@@ -15,7 +15,7 @@ def test_admin_session_cookie_supports_cross_site_frontend(tmp_path, monkeypatch
     observability_service.initialize_traces()
     admin_auth_service.initialize_admin_auth()
 
-    with TestClient(main.app) as client:
+    with TestClient(main.app, base_url="https://testserver") as client:
         login = client.post(
             "/admin/auth/login",
             json={"password": "test-admin-password-strong"},
