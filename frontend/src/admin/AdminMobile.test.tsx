@@ -4,11 +4,14 @@ import AdminApp from "./AdminApp";
 import Dashboard from "./Dashboard";
 import TraceList from "./TraceList";
 import BackupPanel from "./BackupPanel";
+import EvaluationCenter from "./EvaluationCenter";
 import { getAdminDashboard, getAdminTraces, logoutAdmin, restoreAdminSession } from "./adminApi";
 
 vi.mock("./adminApi", () => ({
   getAdminDashboard: vi.fn(),
   getAdminTraces: vi.fn(),
+  getAdminEvaluationDataset: vi.fn(),
+  getAdminEvaluationReports: vi.fn(),
   getAdminTrace: vi.fn(),
   loginAdmin: vi.fn(),
   logoutAdmin: vi.fn(),
@@ -54,6 +57,8 @@ describe("admin mobile experience", () => {
     vi.mocked(logoutAdmin).mockResolvedValue();
     vi.mocked(getAdminDashboard).mockResolvedValue(dashboardFixture);
     vi.mocked(getAdminTraces).mockResolvedValue({ items: [traceFixture], total: 1, limit: 20, offset: 0 });
+    vi.mocked((await import("./adminApi")).getAdminEvaluationDataset).mockResolvedValue({ dataset_name: "test", version: "1.0", language: "en", dataset_size: 0, categories: {}, documents: [], questions: [] });
+    vi.mocked((await import("./adminApi")).getAdminEvaluationReports).mockResolvedValue([]);
   });
 
   afterEach(() => cleanup());
@@ -67,13 +72,13 @@ describe("admin mobile experience", () => {
     expect(screen.getByRole("button", { name: "退出登录" })).toBeTruthy();
   });
 
-  it("hides the encrypted backup entry from admin navigation", async () => {
+  it("opens the RAG evaluation center from admin navigation", async () => {\n    render(<AdminApp />);\n    expect(await screen.findByRole("navigation", { name: "管理中心" })).toBeTruthy();\n    fireEvent.click(screen.getByRole("button", { name: /RAG 评测中心/ }));\n    expect(await screen.findByText("评测中心")).toBeTruthy();\n  });\n\n  it("hides the encrypted backup entry from admin navigation", async () => {
     render(<AdminApp />);
     expect(await screen.findByRole("navigation", { name: "管理中心" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /加密备份/ })).toBeNull();
   });
 
-  it("renders dashboard metrics and supports changing the reporting period", async () => {
+  it("renders the evaluation center and its offline execution boundary", async () => {\n    vi.mocked((await import("./adminApi")).getAdminEvaluationDataset).mockResolvedValue({ dataset_name: "enterprise_rag_b2_compact", version: "1.0.0", language: "en+zh", dataset_size: 40, categories: { single_document: 40 }, documents: ["policy.md"], questions: [] });\n    render(<EvaluationCenter />);\n    expect(await screen.findByText("enterprise_rag_b2_compact")).toBeTruthy();\n    expect(screen.getByText(/完全离线/)).toBeTruthy();\n  });\n\n  it("renders dashboard metrics and supports changing the reporting period", async () => {
     render(<Dashboard />);
     const totalRequestsLabel = (await screen.findAllByText("请求总量")).find((element) => element.tagName === "P");
     expect(totalRequestsLabel).toBeTruthy();
