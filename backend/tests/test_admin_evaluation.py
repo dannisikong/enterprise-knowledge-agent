@@ -57,7 +57,9 @@ def test_admin_evaluation_routes_require_admin_csrf_and_run_offline(tmp_path, mo
     from fastapi.testclient import TestClient
     from app import main
     from app.services import admin_auth_service
+    from app.services.rate_limit_service import InMemoryRateLimiter
 
+    monkeypatch.setattr(admin_auth_service, "_login_limiter", InMemoryRateLimiter(limit=100, window_seconds=900))
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("ADMIN_PASSWORD", "test-admin-password-strong")
     monkeypatch.setenv("ADMIN_COOKIE_SECURE", "false")
