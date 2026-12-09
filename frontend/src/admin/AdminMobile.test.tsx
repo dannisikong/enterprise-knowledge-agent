@@ -76,27 +76,13 @@ describe("admin mobile experience", () => {
     expect(screen.getByRole("button", { name: "退出登录" })).toBeTruthy();
   });
 
-  it("opens the RAG evaluation center from admin navigation", async () => {
-    render(<AdminApp />);
-    expect(await screen.findByRole("navigation", { name: "管理中心" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /RAG 评测中心/ }));
-    expect(await screen.findByText("评测中心")).toBeTruthy();
-  });
-
-  it("hides the encrypted backup entry from admin navigation", async () => {
+  it("opens the RAG evaluation center from admin navigation", async () => {\n    render(<AdminApp />);\n    expect(await screen.findByRole("navigation", { name: "管理中心" })).toBeTruthy();\n    fireEvent.click(screen.getByRole("button", { name: /RAG 评测中心/ }));\n    expect(await screen.findByText("评测中心")).toBeTruthy();\n  });\n\n  it("hides the encrypted backup entry from admin navigation", async () => {
     render(<AdminApp />);
     expect(await screen.findByRole("navigation", { name: "管理中心" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /加密备份/ })).toBeNull();
   });
 
-  it("renders the evaluation center and its offline execution boundary", async () => {
-    vi.mocked(getAdminEvaluationDataset).mockResolvedValue({ dataset_name: "enterprise_rag_b2_compact", version: "1.0.0", language: "en+zh", dataset_size: 40, categories: { single_document: 40 }, documents: ["policy.md"], questions: [] });
-    render(<EvaluationCenter />);
-    expect(await screen.findByText("enterprise_rag_b2_compact")).toBeTruthy();
-    expect(screen.getByText(/完全离线/)).toBeTruthy();
-  });
-
-  it("renders dashboard metrics and supports changing the reporting period", async () => {
+  it("renders the evaluation center and its offline execution boundary", async () => {\n    vi.mocked((await import("./adminApi")).getAdminEvaluationDataset).mockResolvedValue({ dataset_name: "enterprise_rag_b2_compact", version: "1.0.0", language: "en+zh", dataset_size: 40, categories: { single_document: 40 }, documents: ["policy.md"], questions: [] });\n    render(<EvaluationCenter />);\n    expect(await screen.findByText("enterprise_rag_b2_compact")).toBeTruthy();\n    expect(screen.getByText(/完全离线/)).toBeTruthy();\n  });\n\n  it("renders dashboard metrics and supports changing the reporting period", async () => {
     render(<Dashboard />);
     const totalRequestsLabel = (await screen.findAllByText("请求总量")).find((element) => element.tagName === "P");
     expect(totalRequestsLabel).toBeTruthy();

@@ -51,3 +51,43 @@ def test_keyword_evaluation_rejects_unknown_question_and_invalid_k():
         admin_evaluation_service.run_keyword_evaluation(k=11)
     with pytest.raises(ValueError, match="do not exist"):
         admin_evaluation_service.run_keyword_evaluation(question_ids=["missing"])
+
+
+
+def test_admin_evaluation_routes_require_admin_csrf_and_run_offline(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    from app.services import admin_auth_service
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ADMIN_PASSWORD", "test-admin-password-strong")
+    monkeypatch.setenv("ADMIN_COOKIE_SECURE", "false")
+    monkeypatch.setenv("CORS_ORIGINS", "http://testserver")
+    monkeypatch.setattr(admin_auth_service, "_db_path", lambda: tmp_path / "knowledge.db")
+
+    with TestClient(main.app) as client:
+        assert client.get("/admin/evaluation/dataset").status_code == 401
+        login = client.post("/admin/auth/login", json={"password": "test-admin-password-strong"})
+        assert login.status_code == 200
+        csrf = login.json()["csrf_token"]
+        headers = {"X-Admin-CSRF": csrf}
+
+        dataset = client.get("/admin/evaluation/dataset", headers=headers)
+        assert dataset.status_code == 200
+        assert dataset.json()["dataset_size"] == 40
+
+        run = client.post("/admin/evaluation/runs", headers=headers, json={"k": 5})
+        assert run.status_code == 200
+        result = run.json()
+        assert result["mode"] == "keyword"
+        assert result["metrics"]["query_count"] == 40
+        assert result["execution"]["external_api_calls"] == 0
+
+        history = client.get("/admin/evaluation/reports", headers=headers)
+        assert history.status_code == 200
+        assert history.json()[0]["run_id"] == result["run_id"]
+        detail = client.get(
+            f"/admin/evaluation/reports/{result['run_id']}", headers=headers
+        )
+        assert detail.status_code == 200
+        assert detail.json()["details"][0]["id"]
