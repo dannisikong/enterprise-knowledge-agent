@@ -105,6 +105,29 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+
+  b2-evaluation-preflight:
+    name: B2 evaluation dataset and evaluator checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate B2 retrieval dataset and corpus
+        working-directory: backend
+        run: python evaluation/b2/validate_dataset.py
+
+      - name: Test offline answer-quality evaluator
+        working-directory: backend
+        run: python -m unittest discover -s evaluation/b2/tests -p 'test_*.py' -v
+
+
   cutover-drill-report:
     name: Storage cutover drill report
     if: always()
