@@ -20,7 +20,7 @@ from app.services.admin_auth_service import (
 from app.services.admin_observability_service import (
     admin_dashboard, admin_list_traces, admin_get_trace, admin_audit_logs,
 )
-from app.services import document_service
+from app.services import document_service, admin_evaluation_service
 from app.services.admin_backup_service import (
     AdminBackupError, claim_admin_backup_download, cleanup_admin_backup_download,
     create_admin_backup,
@@ -172,6 +172,68 @@ async def audit_logs(request: Request, limit: int = Query(default=50, ge=1, le=1
     _require_admin(request, admin_session, x_admin_csrf)
     record_admin_access("audit_logs_viewed", _client_ip(request))
     return admin_audit_logs(limit)
+
+
+class AdminEvaluationRunRequest(BaseModel):
+    category: str | None = Field(default=None, max_length=64)
+    question_ids: list[str] = Field(default_factory=list, max_length=100)
+    k: int = Field(default=5, ge=1, le=10)
+
+
+@router.get("/evaluation/dataset")
+async def evaluation_dataset(
+    request: Request,
+    admin_session: str | None = Cookie(default=None),
+    x_admin_csrf: str | None = Header(default=None),
+) -> dict:
+    _require_admin(request, admin_session, x_admin_csrf)
+    record_admin_access("evaluation_dataset_viewed", _client_ip(request))
+    return admin_evaluation_service.get_dataset()
+
+
+@router.get("/evaluation/reports")
+async def evaluation_reports(
+    request: Request,
+    limit: int = Query(default=20, ge=1, le=30),
+    admin_session: str | None = Cookie(default=None),
+    x_admin_csrf: str | None = Header(default=None),
+) -> list[dict]:
+    _require_admin(request, admin_session, x_admin_csrf)
+    return admin_evaluation_service.list_reports(limit)
+
+
+@router.get("/evaluation/reports/{run_id}")
+async def evaluation_report(
+    request: Request,
+    run_id: str,
+    admin_session: str | None = Cookie(default=None),
+    x_admin_csrf: str | None = Header(default=None),
+) -> dict:
+    _require_admin(request, admin_session, x_admin_csrf)
+    report = admin_evaluation_service.get_report(run_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Evaluation report not found.")
+    return report
+
+
+@router.post("/evaluation/runs")
+async def create_evaluation_run(
+    payload: AdminEvaluationRunRequest,
+    request: Request,
+    admin_session: str | None = Cookie(default=None),
+    x_admin_csrf: str | None = Header(default=None),
+) -> dict:
+    _require_admin(request, admin_session, x_admin_csrf)
+    record_admin_access("keyword_evaluation_started", _client_ip(request))
+    try:
+        return await run_in_threadpool(
+            admin_evaluation_service.run_keyword_evaluation,
+            category=payload.category,
+            question_ids=payload.question_ids,
+            k=payload.k,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.post("/backups")

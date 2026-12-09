@@ -244,3 +244,83 @@ export async function createAdminBackup(): Promise<AdminBackupResult> {
 export function downloadAdminBackup(): void {
   window.location.assign(apiUrl("/admin/backups/download"));
 }
+
+
+export interface EvaluationQuestion {
+  id: string;
+  category: string;
+  query: string;
+  answerable: boolean;
+  required_evidence: Array<{ document: string; evidence_phrase: string }>;
+  expected_source_documents: string[];
+  notes: string;
+}
+
+export interface EvaluationDataset {
+  dataset_name: string;
+  version: string;
+  language: string;
+  dataset_size: number;
+  categories: Record<string, number>;
+  documents: string[];
+  questions: EvaluationQuestion[];
+}
+
+export interface EvaluationRun {
+  run_id: string;
+  created_at: string;
+  dataset_name: string;
+  dataset_version: string;
+  mode: "keyword";
+  k: number;
+  metrics: Record<string, number>;
+  category_metrics: Record<string, Record<string, number>>;
+  details: Array<{
+    id: string;
+    category: string;
+    query: string;
+    answerable: boolean;
+    metrics: Record<string, number>;
+    retrieved: Array<{ filename: string; chunk_index: number; score: number; content: string }>;
+    missing_evidence: string[];
+  }>;
+  execution: { external_api_calls: number; model_calls: number; embedding_calls: number; reranker_calls: number };
+}
+
+async function adminEvaluationRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!csrfToken) throw new Error("管理员会话已失效，请重新登录。");
+  const response = await request(path, {
+    ...init,
+    headers: { ...(init.headers || {}), "X-Admin-CSRF": csrfToken },
+  });
+  if (response.status === 401) {
+    csrfToken = null;
+    throw new Error("管理员会话已过期，请重新登录。");
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error((payload as { detail?: string }).detail || "评测请求失败，请稍后重试。");
+  return payload as T;
+}
+
+export function getAdminEvaluationDataset(): Promise<EvaluationDataset> {
+  return adminEvaluationRequest<EvaluationDataset>("/admin/evaluation/dataset");
+}
+
+export function getAdminEvaluationReports(): Promise<Array<{
+  run_id: string; created_at: string; dataset_name: string; dataset_version: string;
+  mode: string; query_count: number; metrics: Record<string, number>;
+}>> {
+  return adminEvaluationRequest("/admin/evaluation/reports");
+}
+
+export function getAdminEvaluationReport(runId: string): Promise<EvaluationRun> {
+  return adminEvaluationRequest<EvaluationRun>("/admin/evaluation/reports/" + encodeURIComponent(runId));
+}
+
+export function runAdminKeywordEvaluation(input: { category?: string; k: number }): Promise<EvaluationRun> {
+  return adminEvaluationRequest<EvaluationRun>("/admin/evaluation/runs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}

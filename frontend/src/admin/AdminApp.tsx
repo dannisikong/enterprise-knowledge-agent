@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Activity, BookOpen, ListFilter, LogOut, ShieldCheck, LoaderCircle, AlertCircle } from "lucide-react";
+import { Activity, BookOpen, ListFilter, LogOut, ShieldCheck, LoaderCircle, AlertCircle, FlaskConical } from "lucide-react";
 import { loginAdmin, logoutAdmin, restoreAdminSession } from "./adminApi";
 import Dashboard from "./Dashboard";
 import TraceList from "./TraceList";
 import TraceDetail from "./TraceDetail";
+import EvaluationCenter from "./EvaluationCenter";
 
 function AdminLogin({ onLogin }: { onLogin: () => void }) {
   const [password, setPassword] = useState("");
@@ -52,7 +53,7 @@ export default function AdminApp() {
   const [authenticated, setAuthenticated] = useState(false);
   const [error, setError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
-  const [activePage, setActivePage] = useState<"dashboard" | "traces">("dashboard");
+  const [activePage, setActivePage] = useState<"dashboard" | "traces" | "evaluation">("dashboard");
   const [activeTraceId, setActiveTraceId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -94,6 +95,7 @@ export default function AdminApp() {
         <nav className="admin-nav-links" aria-label="管理中心">
           <button type="button" aria-current={activePage === "dashboard" ? "page" : undefined} className={`admin-nav-item ${activePage === "dashboard" ? "active" : ""}`} onClick={() => setActivePage("dashboard")}><Activity size={17} /><span>运行监控</span></button>
           <button type="button" aria-current={activePage === "traces" ? "page" : undefined} className={`admin-nav-item ${activePage === "traces" ? "active" : ""}`} onClick={() => { setActivePage("traces"); setActiveTraceId(null); }}><ListFilter size={17} /><span>Trace 记录</span></button>
+          <button type="button" aria-current={activePage === "evaluation" ? "page" : undefined} className={`admin-nav-item ${activePage === "evaluation" ? "active" : ""}`} onClick={() => { setActivePage("evaluation"); setActiveTraceId(null); }}><FlaskConical size={17} /><span>RAG 评测中心</span></button>
         </nav>
         <div className="admin-sidebar-bottom">
           <div className="admin-secure-label"><ShieldCheck size={15} />安全管理员会话</div>
@@ -104,11 +106,11 @@ export default function AdminApp() {
       </aside>
       <main className="admin-main">
         <header className="admin-topbar">
-          <div><p className="admin-eyebrow">ADMINISTRATION</p><h1>{activePage === "dashboard" ? "运行监控" : activeTraceId ? "Trace 诊断详情" : "Trace 记录"}</h1></div>
+          <div><p className="admin-eyebrow">ADMINISTRATION</p><h1>{activePage === "dashboard" ? "运行监控" : activePage === "evaluation" ? "RAG 评测中心" : activeTraceId ? "Trace 诊断详情" : "Trace 记录"}</h1></div>
           <a className="admin-back-link" href="/">返回知识库</a>
         </header>
         {error && <div className="admin-alert"><AlertCircle size={16} />{error}</div>}
-        {activePage === "dashboard" ? <Dashboard /> : activeTraceId ? <TraceDetail traceId={activeTraceId} onBack={() => setActiveTraceId(null)} /> : <TraceList onSelectTrace={setActiveTraceId} />}
+        {activePage === "dashboard" ? <Dashboard /> : activePage === "evaluation" ? <EvaluationCenter /> : activeTraceId ? <TraceDetail traceId={activeTraceId} onBack={() => setActiveTraceId(null)} /> : <TraceList onSelectTrace={setActiveTraceId} />}
       </main>
     </div>
   );
