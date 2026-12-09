@@ -5,13 +5,15 @@ import Dashboard from "./Dashboard";
 import TraceList from "./TraceList";
 import BackupPanel from "./BackupPanel";
 import EvaluationCenter from "./EvaluationCenter";
-import { getAdminDashboard, getAdminTraces, logoutAdmin, restoreAdminSession } from "./adminApi";
+import { getAdminDashboard, getAdminTraces, getAdminEvaluationDataset, getAdminEvaluationReports, getAdminEvaluationReport, runAdminKeywordEvaluation, logoutAdmin, restoreAdminSession } from "./adminApi";
 
 vi.mock("./adminApi", () => ({
   getAdminDashboard: vi.fn(),
   getAdminTraces: vi.fn(),
   getAdminEvaluationDataset: vi.fn(),
   getAdminEvaluationReports: vi.fn(),
+  getAdminEvaluationReport: vi.fn(),
+  runAdminKeywordEvaluation: vi.fn(),
   getAdminTrace: vi.fn(),
   loginAdmin: vi.fn(),
   logoutAdmin: vi.fn(),
@@ -57,8 +59,10 @@ describe("admin mobile experience", () => {
     vi.mocked(logoutAdmin).mockResolvedValue();
     vi.mocked(getAdminDashboard).mockResolvedValue(dashboardFixture);
     vi.mocked(getAdminTraces).mockResolvedValue({ items: [traceFixture], total: 1, limit: 20, offset: 0 });
-    vi.mocked((await import("./adminApi")).getAdminEvaluationDataset).mockResolvedValue({ dataset_name: "test", version: "1.0", language: "en", dataset_size: 0, categories: {}, documents: [], questions: [] });
-    vi.mocked((await import("./adminApi")).getAdminEvaluationReports).mockResolvedValue([]);
+    vi.mocked(getAdminEvaluationDataset).mockResolvedValue({ dataset_name: "test", version: "1.0", language: "en", dataset_size: 0, categories: {}, documents: [], questions: [] });
+    vi.mocked(getAdminEvaluationReports).mockResolvedValue([]);
+    vi.mocked(getAdminEvaluationReport).mockRejectedValue(new Error("not found"));
+    vi.mocked(runAdminKeywordEvaluation).mockRejectedValue(new Error("not run"));
   });
 
   afterEach(() => cleanup());
